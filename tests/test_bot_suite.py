@@ -1522,3 +1522,55 @@ def test_normalizer_rejects_old_worker_stubs_and_enforces_3ps_session1_oral_only
     assert "Print UPPERCASE" not in plan["whiteboard_layout"]["center_panel"]
     assert "NO written words" in plan["whiteboard_layout"]["center_panel"]
     assert "Learner Slate Practice Zone" not in plan["whiteboard_layout"]["right_panel"]
+
+
+def test_json_repair_parses_unescaped_newlines_and_preserves_rich_ai_stages():
+    # 1. JSON with raw unescaped newlines inside quoted "procedure" string parses cleanly
+    raw_with_newlines = (
+        '{\n'
+        '  "header": {"session_objectives": "name school subjects and days of the week."},\n'
+        '  "stages": [\n'
+        '    {"minutes": 20, "stage": "Stage 2: I Listen and Repeat", "procedure": "Activity 1 (Dialogue):\n'
+        'Amine: \\"When do we have Arabic?\\"\n'
+        'Lina: \\"On Sunday!\\"", "interaction": "T-Ls"},\n'
+        '  ]\n'
+        '}'
+    )
+    parsed = extract_json_payload(raw_with_newlines)
+    assert parsed is not None
+    assert "When do we have Arabic?" in parsed["stages"][0]["procedure"]
+
+    # 2. Rich AI stage content is NOT polluted with duplicate fallback Listening Script
+    rich_ai_stage = (
+        'Activity 1 (Timetable Dialogue — 2 Passes with Puppets): Hold up Amine & Lina puppets.\n'
+        'Amine: "Hi Lina! When do we have Arabic?" | Lina: "On Sunday! And English is on Monday!"\n'
+        'Activity 2 (Oral Check): T: "When is English?" | Ls: "On Monday!"\n'
+        '1) Card (Arabic + Sunday) -> "On Sunday!"'
+    )
+    normalized = didactic_rules.validate_and_normalize_lesson_plan(
+        {
+            "stages": [
+                {"minutes": 15, "stage": "Stage 1: I Sing and Have Fun (Warmer)", "procedure": rich_ai_stage},
+                {"minutes": 20, "stage": "Stage 2: I Listen and Repeat — Listening & Visuals (Install Resources)", "procedure": rich_ai_stage},
+                {"minutes": 20, "stage": "Stage 3: Drilling & Phonemic Awareness (Install Resources)", "procedure": rich_ai_stage},
+                {"minutes": 5, "stage": "Stage 4: Feedback / Exit Ticket (Assessment)", "procedure": 'Activity 1 (Ticket): T: "When do we have Arabic?" | Ls: "On Sunday!"'},
+            ]
+        },
+        grade="3PS",
+        sequence_id="3ps-seq-2",
+        section_id="3ps-s2-2",
+        session_id="3ps-listen-repeat",
+        topic="School Subjects",
+    )
+    st2_proc = normalized["stages"][1]["procedure"]
+    assert "Hi Lina! When do we have Arabic?" in st2_proc
+    assert st2_proc.count("When do we have Arabic?") == 1  # No duplicate fallback dialogue appended!
+
+    # 3. Prompt contains explicit Anti-Paraphrase rule & Session Objective alignment
+    sys_p, usr_p = didactic_rules.build_system_prompt(
+        "3PS", "3ps-seq-2", "3ps-s2-2", "3ps-listen-repeat", "School Subjects"
+    )
+    assert "STRICT ANTI-PARAPHRASE RULE" in sys_p
+    assert "QUALITY CONTRAST EXAMPLE" in sys_p
+    assert "Session Objective (EVERY stage must build directly toward this):" in usr_p
+    assert "STRICTLY ORAL session" in usr_p

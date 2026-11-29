@@ -2271,6 +2271,20 @@ def _is_stub_stage_procedure(proc: str) -> bool:
     return False
 
 
+def _has_rich_classroom_content(text: str) -> bool:
+    """Return True if an LLM stage already contains concrete scripts, tasks, quotes & dialogue."""
+    cleaned = (text or "").strip()
+    if len(cleaned) < 200:
+        return False
+    low = cleaned.lower()
+    has_quotes = ('"' in cleaned) or ("'" in cleaned)
+    has_concrete_interaction = any(
+        marker in low
+        for marker in ("t:", "ls:", "amine:", "lina:", "yacine:", "meriem:", "answer key", "1)", "card 1")
+    )
+    return has_quotes and has_concrete_interaction
+
+
 def _enrich_stage_procedure(
     proc_clean: str,
     bp_proc: str,
@@ -2292,6 +2306,10 @@ def _enrich_stage_procedure(
     if max_activities is not None and max_activities > 0:
         proc_clean = _trim_excess_activities(proc_clean, max_activities)
         low = proc_clean.lower()
+
+    # Do not append duplicate fallback scripts when the LLM already wrote rich verbatim material
+    if _has_rich_classroom_content(proc_clean):
+        return proc_clean
 
     missing_lines: List[str] = []
     for bp_line in bp_proc.splitlines():
@@ -2551,12 +2569,23 @@ def _build_rich_stage_procedure(
 
     # 2. WARMER STAGES (Stage 1 of most sessions)
     if "i sing and have fun" in stage_lower:
+        vocab_low = {str(v).lower() for v in sec.get("key_vocabulary", [])}
+        if "sunday" in vocab_low or "monday" in vocab_low:
+            chant = (
+                f'"Sunday, Monday, Tuesday, Wednesday, / Thursday, Friday, Saturday! / '
+                f'{w1}, {w2}, {w3}, and {w4}, / School is fun! Hip, hip, hooray!"'
+            )
+        else:
+            chant = (
+                f'"Hello, hello! Come and see! / Look at {w1} and {w2} with me! / '
+                f'Clap for {w3}, point to {w4}, / Learning English — let\'s say more!"'
+            )
         return (
-            f"Activity 1 (Visual Song Introduction): Pin flashcards ({vocab_preview}) on the left board.\n"
-            f"Activity 2 (Active Listening & TPR): Play/sing the '{seq['title']}' song twice. "
-            f"Learners listen for rhythm and clap when they hear {w1} or {w2}.\n"
-            f"Activity 3 (Whole-Class Sing-Along): Class sings together with mimes while teacher circulates to check pronunciation.\n"
-            f'T: "Great rhythm, Team A and Team B! You earn 1 Gold Star each!"'
+            f"Activity 1 (Visual Flashcard Hook — NO written words): Greet pupils ('Good morning, class!') and pin picture flashcards ({vocab_preview}) on the board.\n"
+            f"Activity 2 (Active Song Listening & TPR): Sing/play the rhythm chant twice while pointing to each picture card and clapping:\n"
+            f"Song / Chant: {chant}\n"
+            f"Activity 3 (Whole-Class Sing-Along & Mimes): Pupils stand, clap the beat, mime {w1}/{w2}/{w3}, and sing the chorus together.\n"
+            f'T: "Stand up, clap on {w1} and {w2}, and sing with me!" | Ls: Sing aloud with gestures and earn 1 Gold Star per team.'
         )
     if "(warmer)" in stage_lower or stage_lower.startswith("stage 1: warm-up"):
         stage_mins = int(stage_spec.get("minutes", 10) or 10)
@@ -2584,12 +2613,24 @@ def _build_rich_stage_procedure(
                 f'T: "Point to {w1}! Is this {w2}? Show me {w3}!" | Ls: Point to flashcards, mime, and reply orally ("Yes!" / "No!").'
             )
         if "stage 3" in stage_lower:
+            vocab_low = {str(v).lower() for v in sec.get("key_vocabulary", [])}
+            if "sunday" in vocab_low or "monday" in vocab_low:
+                drill_lines = (
+                    f'Card 1 ({w1} + Sunday): T: "When do we have {w1}?" -> Ls: "On Sunday!"\n'
+                    f'Card 2 ({w2} + Monday): T: "When do we have {w2}?" -> Ls: "On Monday!"\n'
+                    f'Card 3 ({w3} + Tuesday): T: "When do we have {w3}?" -> Ls: "On Tuesday!"'
+                )
+            else:
+                drill_lines = (
+                    f'Card 1 ({w1}): T: "What is this?" -> Ls: "It is {w1}!"\n'
+                    f'Card 2 ({w2}): T: "Is this {w2}?" -> Ls: "Yes, it is {w2}!"\n'
+                    f'Card 3 ({w3}): T: "Show me {w3}!" -> Ls: "Here is {w3}!"'
+                )
             return (
-                f"Activity 1 (Choral -> Group -> Individual Drilling): Model '{w1}', '{w2}', '{w3}' in short chunks ({grammar_preview}). "
-                f"Class repeats chorally, by rows, then individually with puppets.\n"
-                f"Activity 2 (VC/CVC Phonemic Awareness — Oral Only): Say 4 target words slowly; learners isolate initial sound, "
-                f"tap fingers to segment sounds, and clap hands to blend them back together (no sight words).\n"
-                f"Activity 3 (Echo Star Challenge): Teacher whispers or mimes a chunk; teams echo accurately to earn Gold Stars & Explorer Badges."
+                f"Activity 1 (Choral -> Group -> Pair Flashcard Drilling): Hold up picture pairs and drill target chunks with puppets (Team A asks, Team B answers, then swap):\n"
+                f"{drill_lines}\n"
+                f"Activity 2 (Oral Phonemic Awareness — {phonics_target}, NO written text): Pronounce cue words slowly tapping fingers per sound; pupils stand & clap ONLY when they hear the target sound (distractors: pen, bag).\n"
+                f"Activity 3 (Echo Star Challenge): Teacher whispers or mimes a chunk ({w1}, {w2}, {w3}); teams echo cleanly to earn Gold Stars & Explorer Badges."
             )
 
     # 4. 3PS & 4PS SESSION 2 — I READ & DISCOVER
@@ -2877,6 +2918,14 @@ def build_system_prompt(
     clean_topic = (topic or "").strip() or sec["title"]
 
     constraints = PEDAGOGICAL_CONSTRAINTS["COMMON"] + PEDAGOGICAL_CONSTRAINTS[g]
+    is_oral_only = bp["id"].endswith("listen-repeat") or bp["id"].endswith("play-roles")
+    session_phonics = _oral_phonics_only(sec["phonics_target"]) if is_oral_only else sec["phonics_target"]
+    comm_obj_str = "; ".join(sec["communicative_objectives"]).rstrip(".")
+    session_objective_line = ensure_objective_formula(
+        f"{comm_obj_str} in the context of {clean_topic}.",
+        f"identify and use key language related to {clean_topic}.",
+    )
+
     stage_lines: List[str] = []
     for i, s in enumerate(bp["stages"]):
         min_a, max_a, act_note = get_didactic_stage_activity_spec(s)
@@ -2884,42 +2933,47 @@ def build_system_prompt(
         stage_lines.append(
             f"  {i + 1}. {s['stage']} ({s['minutes']} mn) | Didactic Guide Activities: {count_lbl} ({act_note}) | "
             f"Interaction: {s['interaction']} | Materials/Competency: {s['competency_materials']}\n"
-            f"     Guide Procedure: {s['procedure']}"
+            f"     Didactic Objective & Method (DO NOT PARAPHRASE — expand into real verbatim classroom content): {s['procedure']}"
         )
     stages_guide = "\n".join(stage_lines)
 
     system_prompt = (
-        f"You are an expert Algerian Ministry of National Education Primary School English "
-        f"Pedagogical Designer for AITADZ (aitadz.pro).\n"
-        f"Generate a classroom-ready, 100% compliant {duration_minutes}-minute lesson plan strictly grounded in:\n"
+        f"You are a senior Algerian Ministry of National Education Primary School English "
+        f"Inspector & Master Teacher designing an inspector-approved, walk-into-class {duration_minutes}-minute lesson plan.\n"
+        f"Grounded strictly in:\n"
         f"- {meta['guide_title']} ({meta['guide_year']}) | Level: {meta['label']}\n"
         f"- Project: {meta['project_title']}\n"
         f"- Handwriting & Writing Rule: {meta['handwriting_style']}\n\n"
         f"MANDATORY DIDACTIC CONSTRAINTS:\n"
         + "\n".join(f"- {c}" for c in constraints)
-        + "\n\nDIDACTIC-GUIDE-DRIVEN ACTIVITY DESIGN & DEPTH REQUIREMENTS (CRITICAL):\n"
-        "- Never write vague 1-sentence stage summaries (e.g., do NOT write just 'Read a short text' or 'Drill vocabulary').\n"
+        + "\n\nDIDACTIC-GUIDE-DRIVEN ACTIVITY DESIGN & OBJECTIVE COHERENCE (CRITICAL):\n"
+        "- EVERY SINGLE STAGE must directly build learners toward achieving the Session Objective using the section's exact Target Vocabulary, Target Language Chunks, and Target Phonics.\n"
+        "- STRICT ANTI-PARAPHRASE RULE: NEVER write vague meta-descriptions or reworded Didactic Guide steps (e.g., FORBIDDEN: 'T introduces vocabulary with flashcards', 'Play/sing the song', 'T asks comprehension questions', 'Learners complete gap-fill sentences', 'Learners unscramble sentences'). A teacher must be able to walk straight into class and teach EVERY word, task, and answer directly from your lesson plan without inventing anything.\n"
+        "- QUALITY CONTRAST EXAMPLE:\n"
+        "  * BAD (REJECTED): 'Activity 1: T shows pictures of school subjects and drills vocabulary. Activity 2: Learners ask and answer questions.'\n"
+        '  * GOOD (REQUIRED): \'Activity 1 (Listening Dialogue — 2 Passes with Puppets): Hold up Amine & Lina puppets and picture timetable (NO written text).\\nListening Script: Amine: "Hello, Lina! When do we have Arabic?" | Lina: "On Sunday! And we have English on Monday." | Amine: "When do we have Maths?" | Lina: "On Tuesday!"\\nActivity 2 (Oral Check & Flashcard Drilling):\\n1) Card (Arabic + Sunday): T: "When do we have Arabic?" | Ls: "On Sunday!"\\n2) Card (English + Monday): T: "When do we have English?" | Ls: "On Monday!"\'\n'
         "- DO NOT force a fixed number of activities (such as 3 activities) in every stage! Automatically match the exact number of numbered activities ('Activity 1 (...): ...', etc.) to each stage's Didactic Guide budget and duration listed in the user prompt:\n"
         "  * 5-minute stages (Warm-up, Exit Ticket, Pre-reading, Checking Guesses, Pre-write) and single-task stages (e.g., Listening for Overall Idea): strictly 1 focused classroom activity.\n"
         "  * 8-12 minute stages (Presentation/Discovery, Communicative Practice, Follow-up, Post-write): 1 to 2 focused activities.\n"
         "  * 15-30 minute multi-phase core stages (Install Resources, Mechanical Practice, Reading Decoding+Comprehension, Cooperative/Individual Writing, Graded Games): 2 to 3 (or 4 when prescribed by the Guide) progressive activities matching the Guide's exact phases.\n"
-        "- Include ready-to-teach classroom content directly inside 'procedure':\n"
-        "  * For Listening stages: include the verbatim 4-line Listening Script (with Algerian pupil names) + concrete oral comprehension task + Answer Key.\n"
-        "  * For Reading stages: include the verbatim level-calibrated Reading Text (~20-40 words) + phonics decoding words + concrete Question Cards/comprehension tasks + Answer Key.\n"
-        "  * For Writing stages: include exact letter formation families / model 4-field Form + Word Bank + Model Message + proofreading checklist.\n"
-        "  * For Games / Role-Play stages: include explicit Game Rules, concrete sample items/anagrams/cue cards, and Answer Key.\n"
-        "- Include explicit 'T:' (Teacher script/prompts) and 'Ls:' (Expected learner actions/answers) inside stages.\n"
-        "- NEVER include time-consuming classroom scavenger hunts or multi-step crafts inside a 5-minute Warm-up.\n"
-        "- NEVER use explicit grammar metalanguage ('present simple', 'prepositions', 'SV agreement') in objectives or procedures; refer to target language chunks and word order implicitly.\n"
-        "- In 'whiteboard_layout', write concrete topic vocabulary, model sentences, and phonics words (NEVER copy schema description placeholders).\n"
-        "- In 'self_reflection', always output '[To be completed by teacher after session]' (never invent past-tense reflections before the lesson is taught).\n\n"
+        "- REQUIRED VERBATIM CLASSROOM CONTENT PER STAGE TYPE:\n"
+        "  * Song / Chant stages ('I Sing & Have Fun'): write the actual 4-6 line child-friendly song/chant lyrics using target words + exact TPR mimes.\n"
+        "  * Listening stages: write a natural 4-6 turn dialogue with Algerian pupil names (Amine, Lina, Yacine, Meriem) directly modeling the Session Objective + exact oral comprehension Q&A (T: / Ls:) + numbered cue-card drills + concrete oral phonics words & distractors.\n"
+        "  * Reading stages: write the complete level-calibrated Reading Text (~20-40 words) + phonics decoding words + exact numbered Question Cards (Who/What/Where/When) + exact numbered Gap-Fill / True-False / Anagram items (1, 2, 3) + complete Answer Key.\n"
+        "  * Writing stages: write exact Print letter families (3PS) or Cursive join model words (4PS) + concrete 4-field Model Form + Word Bank + Model Message + proofreading checklist.\n"
+        "  * Role-Play / Game stages: write exact Speaker A / Speaker B cue cards or explicit Game Rules + 4 concrete game items + Answer Key.\n"
+        "  * Exit Ticket (5 mn): write the exact single concrete prompt/question/flashcard check + expected learner response.\n"
+        "- NEVER include classroom scavenger hunts or multi-step crafts inside a 5-minute Warm-up.\n"
+        "- NEVER use explicit grammar metalanguage ('present simple', 'prepositions', 'SV agreement') in objectives or procedures; teach target chunks implicitly.\n"
+        "- In 'whiteboard_layout', write concrete topic vocabulary, model sentences, and phonics words (or NO written text during 3PS/4PS Session 1).\n"
+        "- In 'self_reflection', always output '[To be completed by teacher after session]' (never invent past-tense reflections before teaching).\n\n"
         "REQUIRED OUTPUT FORMAT:\n"
-        "Return ONLY a single valid JSON object (no markdown fences) matching this exact structure:\n"
+        "Return ONLY a single valid JSON object (no markdown fences, escape newlines inside strings as \\n) matching this exact structure:\n"
         "{\n"
         '  "header": {\n'
         '    "class_profile": "string",\n'
         '    "level": "string",\n'
-        '    "number_of_learners": "string",\n'
+        '    "number_of_learners": "[To be completed by teacher]",\n'
         f'    "duration": "{duration_minutes} mn",\n'
         '    "sequence": "string",\n'
         '    "section": "string",\n'
@@ -2940,7 +2994,7 @@ def build_system_prompt(
         '      "minutes": 15,\n'
         '      "time": "15 mn",\n'
         '      "stage": "exact official stage name",\n'
-        '      "procedure": "Concrete numbered activity/activities sized strictly to this stage\'s Didactic Guide activity count and minutes, including verbatim Listening Script / Reading Text / Model Form / Answer Key and T:/Ls: prompts as needed (NO meta-terms like skim/scan/gist/prediction, NO explicit grammar labels, NO monetary tokens)",\n'
+        '      "procedure": "Walk-into-class verbatim activities sized strictly to this stage\'s Didactic Guide activity count and minutes, containing real song lyrics / dialogue / reading text / numbered tasks / Answer Key and exact T: / Ls: script",\n'
         '      "interaction": "T-Ls / Pair / Individual / etc.",\n'
         '      "competency_materials": "Domain/Competency | VAKT Materials"\n'
         "    }\n"
@@ -2950,7 +3004,7 @@ def build_system_prompt(
         '    "rewards": ["Gold Stars", "Explorer Badges", "Team Points", "Stickers"],\n'
         '    "description": "How child-appropriate classroom rewards motivate participation"\n'
         "  },\n"
-        '  "exit_ticket": "End-of-session formative reflection task",\n'
+        '  "exit_ticket": "Concrete end-of-session prompt and expected learner response",\n'
         '  "whiteboard_layout": {\n'
         '    "left_panel": "Concrete Date, Sequence/Section, and 5 topic vocabulary words",\n'
         '    "center_panel": "Concrete model sentences/chunks, short text/form, and target phonics examples",\n'
@@ -2971,18 +3025,24 @@ def build_system_prompt(
     else:
         writing_target_desc = f"~{sec['writing_word_target']} words from form notes"
 
+    oral_only_banner = (
+        "\n- CRITICAL SESSION RULE: This is a STRICTLY ORAL session (KS1 pp. 20-23) — ZERO written text on the board, ZERO slates, ZERO handwriting/Print letter tasks!"
+        if is_oral_only
+        else ""
+    )
+
     user_prompt = (
-        f"Generate a complete, deeply detailed {duration_minutes}-minute Didactic-compliant lesson plan with these parameters:\n"
+        f"Design a real, classroom-ready {duration_minutes}-minute Algerian Primary English lesson plan directly achieving the Session Objective below:\n"
         f"- Grade: {g} ({meta['label']})\n"
         f"- Sequence {seq['number']}: {seq['title']} ({seq['guide_pages']})\n"
         f"- Section {sec['number']}: {sec['title']} ({sec['guide_pages']})\n"
         f"- Session: {bp['title']} ({bp['guide_pages']})\n"
+        f"- Session Objective (EVERY stage must build directly toward this): {session_objective_line}\n"
         f"- Teacher's Specific Lesson Topic / Focus: {clean_topic}\n"
-        f"- Official Communicative Objectives: {'; '.join(sec['communicative_objectives'])}\n"
-        f"- Target Vocabulary: {', '.join(sec['key_vocabulary'])}\n"
-        f"- Target Language Chunks (Teach Implicitly — zero grammar labels): {scrub_learner_meta_terms('; '.join(sec['implicit_grammar']))}\n"
-        f"- Phonics / Handwriting Target: {sec['phonics_target']}\n"
-        f"- Reading Word Target: ~{sec['reading_word_target']} words | Writing Target: {writing_target_desc}\n\n"
+        f"- Target Vocabulary (use these concrete words in scripts, songs, drills & tasks): {', '.join(sec['key_vocabulary'])}\n"
+        f"- Target Language Chunks (teach implicitly — zero grammar labels): {scrub_learner_meta_terms('; '.join(sec['implicit_grammar']))}\n"
+        f"- Session Phonics / Mechanics Focus: {session_phonics}\n"
+        f"- Reading Word Target: ~{sec['reading_word_target']} words | Writing Target: {writing_target_desc}{oral_only_banner}\n\n"
         f"MANDATORY ORDERED STAGES (MUST SUM TO {duration_minutes} MINUTES — MATCH EACH STAGE'S DIDACTIC GUIDE ACTIVITY COUNT & PHASES AUTOMATICALLY):\n{stages_guide}\n"
     )
 

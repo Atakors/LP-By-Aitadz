@@ -48,6 +48,48 @@ from didactic_rules import (
 logger = logging.getLogger(__name__)
 
 
+def _repair_json_string(raw: str) -> str:
+    """Escape raw newlines/tabs inside JSON string literals and strip trailing commas."""
+    out = []
+    in_string = False
+    escaped = False
+    for ch in raw:
+        if in_string:
+            if escaped:
+                out.append(ch)
+                escaped = False
+            elif ch == "\\":
+                out.append(ch)
+                escaped = True
+            elif ch == '"':
+                out.append(ch)
+                in_string = False
+            elif ch == "\n":
+                out.append("\\n")
+            elif ch == "\r":
+                continue
+            elif ch == "\t":
+                out.append("\\t")
+            else:
+                out.append(ch)
+        else:
+            if ch == '"':
+                in_string = True
+            out.append(ch)
+    return re.sub(r",\s*([}\]])", r"\1", "".join(out))
+
+
+def _try_json_loads_dict(candidate: str) -> Optional[Dict[str, Any]]:
+    for attempt_text in (candidate, _repair_json_string(candidate)):
+        try:
+            parsed_obj = json.loads(attempt_text)
+            if isinstance(parsed_obj, dict):
+                return extract_json_payload(parsed_obj) or parsed_obj
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
 def extract_json_payload(raw_text: Any) -> Optional[Dict[str, Any]]:
     """
     Extract a JSON dictionary from raw text, markdown-fenced JSON blocks,
@@ -122,23 +164,15 @@ def extract_json_payload(raw_text: Any) -> Optional[Dict[str, Any]]:
     if fence_match:
         text = fence_match.group(1).strip()
 
-    try:
-        parsed_obj = json.loads(text)
-        if isinstance(parsed_obj, dict):
-            return extract_json_payload(parsed_obj) or parsed_obj
-    except json.JSONDecodeError:
-        pass
+    direct = _try_json_loads_dict(text)
+    if direct is not None:
+        return direct
 
     # Fallback: locate outermost {...} block
     start = text.find("{")
     end = text.rfind("}")
     if start != -1 and end > start:
-        try:
-            parsed_obj = json.loads(text[start : end + 1])
-            if isinstance(parsed_obj, dict):
-                return extract_json_payload(parsed_obj) or parsed_obj
-        except json.JSONDecodeError:
-            return None
+        return _try_json_loads_dict(text[start : end + 1])
 
     return None
 
@@ -327,6 +361,12 @@ class CloudflareMCPClient:
             logger.info(
                 "CLOUDFLARE_MCP_PORTAL_URL is not configured; using local Didactic Guide synthesizer."
             )
+
+        if isinstance(raw_plan, dict) and raw_plan.get("_source") == "fallback":
+            logger.warning(
+                "Cloudflare MCP Worker returned fallback plan instead of live AI output; using rich local Didactic synthesizer."
+            )
+            raw_plan = None
 
         try:
             return validate_and_normalize_lesson_plan(

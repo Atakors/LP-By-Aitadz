@@ -201,6 +201,53 @@ export function normalizeGrade(rawGrade) {
   return "3PS";
 }
 
+function repairJsonString(raw) {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (inString) {
+      if (escaped) {
+        out += ch;
+        escaped = false;
+      } else if (ch === "\\") {
+        out += ch;
+        escaped = true;
+      } else if (ch === '"') {
+        out += ch;
+        inString = false;
+      } else if (ch === "\n") {
+        out += "\\n";
+      } else if (ch === "\r") {
+        continue;
+      } else if (ch === "\t") {
+        out += "\\t";
+      } else {
+        out += ch;
+      }
+    } else {
+      if (ch === '"') inString = true;
+      out += ch;
+    }
+  }
+  return out.replace(/,\s*([}\]])/g, "$1");
+}
+
+function tryParseJsonObject(candidate) {
+  for (const text of [candidate, repairJsonString(candidate)]) {
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed;
+      }
+    } catch {
+      // try repaired variant or slice fallback
+    }
+  }
+  return null;
+}
+
 export function extractJsonObject(rawInput) {
   if (!rawInput) return null;
   if (typeof rawInput === "object" && !Array.isArray(rawInput)) {
@@ -228,24 +275,13 @@ export function extractJsonObject(rawInput) {
     text = fence[1].trim();
   }
 
-  try {
-    const parsed = JSON.parse(text);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed;
-    }
-  } catch {
-    const start = text.indexOf("{");
-    const end = text.lastIndexOf("}");
-    if (start !== -1 && end > start) {
-      try {
-        const sliced = JSON.parse(text.slice(start, end + 1));
-        if (sliced && typeof sliced === "object" && !Array.isArray(sliced)) {
-          return sliced;
-        }
-      } catch {
-        return null;
-      }
-    }
+  const direct = tryParseJsonObject(text);
+  if (direct) return direct;
+
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start !== -1 && end > start) {
+    return tryParseJsonObject(text.slice(start, end + 1));
   }
   return null;
 }
@@ -737,13 +773,15 @@ async function runLessonGeneration(args, env = {}) {
         { role: "system", content: sysPrompt },
         { role: "user", content: userPrompt },
       ],
-      temperature: 0.2,
+      temperature: 0.4,
       max_tokens: 4096,
     });
   }
 
   const extracted = extractJsonObject(rawModelOutput);
-  return normalizePlan(extracted, args, expectedMinutes);
+  const normalized = normalizePlan(extracted, args, expectedMinutes);
+  normalized._source = extracted ? "workers_ai" : "fallback";
+  return normalized;
 }
 
 export async function handleJsonRpc(rpcBody, env = {}) {

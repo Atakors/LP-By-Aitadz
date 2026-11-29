@@ -255,3 +255,17 @@ test("tools/call generate_lesson_plan produces rich multi-activity fallback when
     assert.ok(st.procedure.includes("Activity 2"), "Missing Activity 2 in fallback stage");
   }
 });
+
+test("extractJsonObject repairs unescaped newlines inside LLM JSON strings", async () => {
+  const { extractJsonObject } = await import("../src/index.js");
+  const messyJson =
+    '{\n' +
+    '  "header": {"session_objectives": "name school subjects."},\n' +
+    '  "stages": [\n' +
+    '    {"minutes": 15, "stage": "Stage 1", "procedure": "Activity 1 (Song):\nSunday, Monday!\nArabic and English!"},\n' +
+    '  ]\n' +
+    '}';
+  const parsed = extractJsonObject(messyJson);
+  assert.ok(parsed);
+  assert.ok(parsed.stages[0].procedure.includes("Sunday, Monday!"));
+});
