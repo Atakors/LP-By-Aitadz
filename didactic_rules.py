@@ -2259,6 +2259,18 @@ def _trim_excess_activities(proc_text: str, max_activities: int) -> str:
     return "\n".join(kept) if kept else proc_text
 
 
+def _is_stub_stage_procedure(proc: str) -> bool:
+    """Detect generic 1-sentence fallback stubs from older MCP Worker versions."""
+    low = (proc or "").strip().lower()
+    if not low:
+        return True
+    if low.startswith("guide learners through "):
+        return True
+    if len(low) < 70 and "activity 1" not in low and "t:" not in low:
+        return True
+    return False
+
+
 def _enrich_stage_procedure(
     proc_clean: str,
     bp_proc: str,
@@ -2271,7 +2283,7 @@ def _enrich_stage_procedure(
     contain concrete classroom materials (scripts, reading texts, question cards,
     forms, tasks, answer keys, and T:/Ls: micro-interactions), and keep short stages realistic.
     """
-    if not proc_clean:
+    if _is_stub_stage_procedure(proc_clean):
         return bp_proc
     low = proc_clean.lower()
     if is_warmer and mins <= 5 and "scavenger hunt" in low:
@@ -2364,8 +2376,18 @@ def _reconcile_stage_timings(
             max_activities=max_acts,
         )
         interaction = _coerce_text_field(st.get("interaction")) or bp_st["interaction"]
-        comp_raw = _coerce_text_field(st.get("competency_materials")) or bp_st["competency_materials"]
-        comp_mat = sanitize_non_monetary_gamification(comp_raw)
+        comp_raw = _coerce_text_field(st.get("competency_materials"))
+        bp_comp = bp_st["competency_materials"]
+        is_generic_comp = (
+            not comp_raw
+            or " | " not in comp_raw
+            or comp_raw.lower() == "flashcards, realia, whiteboard, slates"
+            or (
+                "no written text" in bp_comp.lower()
+                and any(w in comp_raw.lower() for w in ("slate", "whiteboard", "copybook"))
+            )
+        )
+        comp_mat = sanitize_non_monetary_gamification(bp_comp if is_generic_comp else comp_raw)
         normalized.append(
             {
                 "minutes": mins,
@@ -2379,6 +2401,26 @@ def _reconcile_stage_timings(
     return normalized
 
 
+def _oral_phonics_only(phonics_target: str) -> str:
+    """Strip handwriting-only clauses (Print/Cursive) for strictly oral sessions (Session 1 / Play Roles)."""
+    raw = (phonics_target or "").strip()
+    if not raw:
+        return "Target section sounds (oral isolation, blending & pronunciation)"
+    oral_parts = [
+        part.strip()
+        for part in raw.split(";")
+        if part.strip()
+        and not re.search(r"\b(?:print|cursive|connected|joined|uppercase|lowercase|handwriting|capitalize)\b", part, re.IGNORECASE)
+    ]
+    if oral_parts:
+        return "; ".join(oral_parts)
+    letters_match = re.search(r":\s*([a-zA-Z,\s]+)", raw)
+    if letters_match:
+        letters = ", ".join(ch.strip().lower() for ch in letters_match.group(1).split(",") if ch.strip())
+        return f"Oral target sounds ({letters}) — listen, isolate & blend orally (NO writing)"
+    return "Target section sounds — listen, isolate & blend orally (NO writing)"
+
+
 def _extract_vocab_items(sec: Dict[str, Any], clean_topic: str) -> List[str]:
     """Flatten comma-separated vocabulary lists into individual target lexical items."""
     items: List[str] = []
@@ -2387,8 +2429,13 @@ def _extract_vocab_items(sec: Dict[str, Any], clean_topic: str) -> List[str]:
             cleaned = part.strip()
             if cleaned and cleaned not in items:
                 items.append(cleaned)
-    if clean_topic and clean_topic not in items:
-        items.insert(0, clean_topic)
+    # Prioritize vocabulary items explicitly mentioned in a custom teacher topic,
+    # without ever inserting a category title like "School Subjects" as a flashcard item.
+    if clean_topic and items:
+        topic_low = clean_topic.lower()
+        prioritized = [w for w in items if w.lower() in topic_low]
+        rest = [w for w in items if w not in prioritized]
+        items = prioritized + rest
     return items[:8] or [clean_topic or "target vocabulary"]
 
 
@@ -2402,11 +2449,19 @@ def _build_listening_script(
     w2 = items[1] if len(items) > 1 else items[0]
     w3 = items[2] if len(items) > 2 else w1
     if grade == "3PS":
+        vocab_low = {str(v).lower() for v in sec.get("key_vocabulary", [])}
+        if "sunday" in vocab_low or "monday" in vocab_low:
+            return (
+                f'Amine: "Hello, Lina! When do we have {w1}?" | '
+                f'Lina: "On Sunday! And we have {w2} on Monday." | '
+                f'Amine: "Great! When do we have {w3}?" | '
+                f'Lina: "On Tuesday! I like {w1}, {w2}, and {w3}!"'
+            )
         return (
-            f'Amine: "Hello, Lina! Look, {w1}!" | '
-            f'Lina: "Hi, Amine! Is it {w2}?" | '
-            f'Amine: "Yes! It is {w2} and {w3}." | '
-            f'Lina: "Great! Let\'s say {w1}, {w2}, {w3}!"'
+            f'Amine: "Hello, Lina! Look at my pictures!" | '
+            f'Lina: "Hi, Amine! Is this {w1}?" | '
+            f'Amine: "Yes, it is {w1}! And look here: {w2} and {w3}." | '
+            f'Lina: "Nice! Let\'s say {w1}, {w2}, and {w3}!"'
         )
     if grade == "4PS":
         return (
@@ -2477,7 +2532,12 @@ def _build_rich_stage_procedure(
     w4 = items[3] if len(items) > 3 else w1
     vocab_preview = ", ".join(items[:6])
     grammar_preview = scrub_learner_meta_terms("; ".join(sec.get("implicit_grammar", [])))
-    phonics_target = sec.get("phonics_target", "target sounds")
+    is_oral_only = bp_id.endswith("listen-repeat") or bp_id.endswith("play-roles")
+    phonics_target = (
+        _oral_phonics_only(sec.get("phonics_target", ""))
+        if is_oral_only
+        else sec.get("phonics_target", "target sounds")
+    )
     script = _build_listening_script(grade, sec, clean_topic, items)
     passage = _build_reading_passage(grade, sec, clean_topic, items)
 
@@ -2517,11 +2577,11 @@ def _build_rich_stage_procedure(
     if "listen-repeat" in bp_id:
         if "stage 2" in stage_lower:
             return (
-                f"Activity 1 (Visual Context — STRICTLY NO WRITTEN TEXT): Introduce '{clean_topic}' using flashcards, realia, and mimes only.\n"
+                f"Activity 1 (Visual Context — STRICTLY NO WRITTEN TEXT): Introduce '{clean_topic}' using picture flashcards ({w1}, {w2}, {w3}, {w4}), realia, and mimes only.\n"
                 f"Activity 2 (Listening Script — 2 Clear Passes): Read/play the dialogue with expressive gestures:\n"
                 f"Listening Script: {script}\n"
                 f"Activity 3 (Oral Meaning Check): Ask 3 short yes/no and wh- questions using visuals:\n"
-                f'T: "Show me {w1}! Is it {w2}? Point to {w3}!" | Ls: Point, mime, and reply orally ("Yes!" / "No!").'
+                f'T: "Point to {w1}! Is this {w2}? Show me {w3}!" | Ls: Point to flashcards, mime, and reply orally ("Yes!" / "No!").'
             )
         if "stage 3" in stage_lower:
             return (
@@ -2954,17 +3014,27 @@ def build_default_lesson_plan(
     comm_obj = "; ".join(sec["communicative_objectives"]).rstrip(".")
     vocab_str = ", ".join(sec["key_vocabulary"])
     grammar_str = scrub_learner_meta_terms("; ".join(sec["implicit_grammar"]))
+    is_oral_only = bp["id"].endswith("listen-repeat") or bp["id"].endswith("play-roles")
+    is_session1_no_text = g in ("3PS", "4PS") and "listen-repeat" in bp["id"]
+    session_phonics = _oral_phonics_only(sec["phonics_target"]) if is_oral_only else sec["phonics_target"]
 
-    if g == "3PS":
+    if is_oral_only:
         subsidiary_obj = (
-            f"Practice target phonics ({sec['phonics_target']}) and print/script mechanics "
+            f"Recognize and pronounce target sounds ({session_phonics}) orally through songs, "
+            f"gestures, and games (strictly oral — no written text or handwriting)."
+        )
+        anticipated = "Shyness during individual oral repetition or confusing similar target sounds."
+        plan_b = "Start with choral drilling, puppets, and gestures before inviting individual turns."
+    elif g == "3PS":
+        subsidiary_obj = (
+            f"Practice target phonics ({session_phonics}) and print/script mechanics "
             f"without explicit grammar rules."
         )
         anticipated = "Shyness during individual repetition; mixing print stroke direction or confusing similar sounds."
         plan_b = "Start with choral drilling and puppets before individual turns; model air-tracing step by step."
     elif g == "4PS":
         subsidiary_obj = (
-            f"Recognize target sounds ({sec['phonics_target']}) and apply connected/joined "
+            f"Recognize target sounds ({session_phonics}) and apply connected/joined "
             f"(cursive) alignment where writing is involved."
         )
         anticipated = "Hesitation in oral interaction or mixing print and cursive letter joins on forms."
@@ -2972,7 +3042,7 @@ def build_default_lesson_plan(
     else:
         subsidiary_obj = (
             f"Notice word order and chunk patterns implicitly ({grammar_str}) "
-            f"and reinforce target sounds ({sec['phonics_target']})."
+            f"and reinforce target sounds ({session_phonics})."
         )
         anticipated = "Difficulty finding details in text or ordering words when transforming form notes into sentences."
         plan_b = "Model one example interactively on the board, use finger word-boundaries, and scaffold in pairs."
@@ -3043,7 +3113,7 @@ def build_default_lesson_plan(
                 f"identify and use key language related to {clean_topic}.",
             ),
             "subsidiary_objectives": subsidiary_obj,
-            "phonics_focus": f"{sec['phonics_target']} | Implicit focus: {grammar_str}",
+            "phonics_focus": f"{session_phonics} | Implicit focus: {grammar_str}",
             "core_values": (
                 f"National Identity & Openness to the World: {CORE_VALUES['Citizenship']} "
                 f"{CORE_VALUES['Openness to the World']}"
@@ -3053,7 +3123,10 @@ def build_default_lesson_plan(
                 f"Communicative & Social: {CROSS_CURRICULAR_COMPETENCIES['Personal and Social']}"
             ),
             "teaching_materials": (
-                f"Flashcards ({clean_topic}), realia, audio/song track, whiteboard, "
+                f"Picture flashcards ({clean_topic}), realia, puppets, audio/song track, "
+                "Star & Explorer Badge reward chart (NO written text / NO slates)."
+                if is_oral_only
+                else f"Flashcards ({clean_topic}), realia, audio/song track, whiteboard, "
                 "learners' slates, Star & Explorer Badge reward chart."
             ),
             "anticipated_problems": anticipated,
@@ -3069,31 +3142,48 @@ def build_default_lesson_plan(
             ),
         },
         "exit_ticket": exit_ticket,
-        "whiteboard_layout": {
-            "left_panel": (
-                f"Date: [Day, Date]\n"
-                f"Seq {seq['number']}: {seq['title']} | {sec['title']}\n"
-                f"Topic: {clean_topic}\n"
-                f"Flashcards & Lexis:\n{wb_lexis}"
-            ),
-            "center_panel": (
-                f"Session: {bp['short_title']}\n"
-                f"Model Chunks / Prompts:\n{grammar_str}\n"
-                f"Phonics / Mechanics:\n{sec['phonics_target']}\n"
-                + (
-                    "Note: NO written words on board during Session 1 Listen & Repeat!"
-                    if g in ("3PS", "4PS") and "listen-repeat" in bp["id"]
-                    else f"Model Text / Task:\n{wb_passage}"
-                )
-            ),
-            "right_panel": (
-                "Classroom Reward Board:\n"
-                "- Team A: ★ ★ ★ (Explorer Badges)\n"
-                "- Team B: ★ ★ ★ (Team Points)\n"
-                f"Learner Slate Zone:\nTry: {wb_items[0]} | {wb_items[1] if len(wb_items) > 1 else clean_topic}\n"
-                "[Teacher models & smiley check]"
-            ),
-        },
+        "whiteboard_layout": (
+            {
+                "left_panel": (
+                    f"Visual Picture Flashcards ONLY (NO written text — KS1 p. 20):\n"
+                    f"Seq {seq['number']}: {seq['title']} | {sec['title']}\n"
+                    f"Picture Cards: {wb_lexis}"
+                ),
+                "center_panel": (
+                    f"Session: {bp['short_title']} (STRICTLY ORAL)\n"
+                    "NO written words or letters on the board during Session 1!\n"
+                    f"Oral Focus: {session_phonics}"
+                ),
+                "right_panel": (
+                    "Classroom Reward Board:\n"
+                    "- Team A: ★ ★ ★ (Explorer Badges)\n"
+                    "- Team B: ★ ★ ★ (Team Points)\n"
+                    "[Oral participation & smiley cards — NO slates]"
+                ),
+            }
+            if is_session1_no_text
+            else {
+                "left_panel": (
+                    f"Date: [Day, Date]\n"
+                    f"Seq {seq['number']}: {seq['title']} | {sec['title']}\n"
+                    f"Topic: {clean_topic}\n"
+                    f"Flashcards & Lexis:\n{wb_lexis}"
+                ),
+                "center_panel": (
+                    f"Session: {bp['short_title']}\n"
+                    f"Model Chunks / Prompts:\n{grammar_str}\n"
+                    f"Phonics / Mechanics:\n{session_phonics}\n"
+                    f"Model Text / Task:\n{wb_passage}"
+                ),
+                "right_panel": (
+                    "Classroom Reward Board:\n"
+                    "- Team A: ★ ★ ★ (Explorer Badges)\n"
+                    "- Team B: ★ ★ ★ (Team Points)\n"
+                    f"Learner Slate Zone:\nTry: {wb_items[0]} | {wb_items[1] if len(wb_items) > 1 else clean_topic}\n"
+                    "[Teacher models & smiley check]"
+                ),
+            }
+        ),
         "self_reflection": {
             "what_worked": "[To be completed by teacher after session]",
             "what_hindered": "[To be completed by teacher after session]",
@@ -3134,6 +3224,25 @@ def _is_generic_whiteboard_panel(text: str) -> bool:
     return any(snippet in cleaned for snippet in _WHITEBOARD_PLACEHOLDER_SNIPPETS)
 
 
+_STUB_HEADER_SNIPPETS: Tuple[str, ...] = (
+    "comprehend and interact using simple language related to",
+    "identify and use key language related to",
+    "and handwriting mechanics implicitly",
+    "shyness during oral turns or l1 interference",
+    "use choral drilling, visual prompts, and think-pair-share",
+)
+
+
+def _is_stub_header_value(key: str, val: str, is_oral_only: bool = False) -> bool:
+    low = (val or "").strip().lower()
+    if any(sn in low for sn in _STUB_HEADER_SNIPPETS):
+        return True
+    if is_oral_only and key in ("subsidiary_objectives", "teaching_materials"):
+        if any(w in low for w in ("handwriting", "print uppercase", "print lowercase", "cursive", "slates")):
+            return True
+    return False
+
+
 def validate_and_normalize_lesson_plan(
     raw_data: Optional[Dict[str, Any]],
     grade: str,
@@ -3154,6 +3263,11 @@ def validate_and_normalize_lesson_plan(
     if not isinstance(raw_data, dict):
         return baseline
 
+    g = normalize_grade(grade)
+    bp = get_session_blueprint(g, session_id)
+    is_oral_only = bp["id"].endswith("listen-repeat") or bp["id"].endswith("play-roles")
+    is_session1_no_text = g in ("3PS", "4PS") and "listen-repeat" in bp["id"]
+
     result = copy.deepcopy(baseline)
     raw_header = raw_data.get("header") if isinstance(raw_data.get("header"), dict) else {}
 
@@ -3161,7 +3275,7 @@ def validate_and_normalize_lesson_plan(
         if key in _PINNED_HEADER_KEYS:
             continue
         val = raw_header.get(key)
-        if isinstance(val, str) and val.strip():
+        if isinstance(val, str) and val.strip() and not _is_stub_header_value(key, val, is_oral_only=is_oral_only):
             cleaned = sanitize_non_monetary_gamification(
                 scrub_learner_meta_terms(val.strip())
             )
@@ -3180,7 +3294,6 @@ def validate_and_normalize_lesson_plan(
     if isinstance(raw_stages, list) and len(raw_stages) > 0:
         valid_stages = [s for s in raw_stages if isinstance(s, dict)]
         if valid_stages:
-            bp = get_session_blueprint(grade, session_id)
             result["stages"] = _reconcile_stage_timings(
                 valid_stages,
                 baseline["stages"],
@@ -3213,15 +3326,17 @@ def validate_and_normalize_lesson_plan(
             scrub_learner_meta_terms(raw_exit.strip())
         )
 
-    # Whiteboard layout — reject echoed schema placeholders and keep concrete topic board
-    raw_wb = raw_data.get("whiteboard_layout")
-    if isinstance(raw_wb, dict):
-        for panel in ("left_panel", "center_panel", "right_panel"):
-            val = raw_wb.get(panel)
-            if isinstance(val, str) and val.strip() and not _is_generic_whiteboard_panel(val):
-                result["whiteboard_layout"][panel] = sanitize_non_monetary_gamification(
-                    scrub_learner_meta_terms(val.strip())
-                )
+    # Whiteboard layout — strictly pin no-text board for 3PS/4PS Session 1;
+    # otherwise reject echoed schema placeholders and keep concrete topic board.
+    if not is_session1_no_text:
+        raw_wb = raw_data.get("whiteboard_layout")
+        if isinstance(raw_wb, dict):
+            for panel in ("left_panel", "center_panel", "right_panel"):
+                val = raw_wb.get(panel)
+                if isinstance(val, str) and val.strip() and not _is_generic_whiteboard_panel(val):
+                    result["whiteboard_layout"][panel] = sanitize_non_monetary_gamification(
+                        scrub_learner_meta_terms(val.strip())
+                    )
 
     # Self reflection is always kept as post-lesson teacher placeholders
     result["self_reflection"] = copy.deepcopy(baseline["self_reflection"])

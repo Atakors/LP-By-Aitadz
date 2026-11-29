@@ -1443,3 +1443,82 @@ def test_activity_count_adapts_automatically_per_didactic_guide():
     )
     norm_counts = [count_acts(s["procedure"]) for s in normalized["stages"]]
     assert norm_counts == [1, 2, 2, 2, 1], f"Expected Didactic Guide trimmed counts [1, 2, 2, 2, 1], got {norm_counts}"
+
+
+def test_normalizer_rejects_old_worker_stubs_and_enforces_3ps_session1_oral_only():
+    old_worker_stub = {
+        "header": {
+            "target_competence": "Comprehend and interact using simple language related to School Subjects.",
+            "session_objectives": "By the end of the session, learners will be able to identify and use key language related to School Subjects.",
+            "subsidiary_objectives": "Practice target phonics (/ʌ/ spelt 'u' (under, number, Sunday); Print UPPERCASE: B, H, K, M (capitalize days)) and handwriting mechanics implicitly.",
+            "teaching_materials": "Flashcards (School Subjects), realia, audio/song, whiteboard, slates, Gold Stars & Explorer Badges",
+            "anticipated_problems": "Shyness during oral turns or L1 interference.",
+            "solutions_plan_b": "Use choral drilling, visual prompts, and Think-Pair-Share.",
+        },
+        "stages": [
+            {
+                "minutes": 15,
+                "stage": "Stage 1: I Sing and Have Fun (Warmer)",
+                "procedure": 'Guide learners through Stage 1: I Sing and Have Fun (Warmer) focused on "School Subjects" using visuals, modelling, and Team Points / Gold Stars.',
+                "interaction": "T-Ls / Whole class",
+                "competency_materials": "Flashcards, realia, whiteboard, slates",
+            },
+            {
+                "minutes": 20,
+                "stage": "Stage 2: I Listen and Repeat — Listening & Visuals (Install Resources)",
+                "procedure": 'Guide learners through Stage 2: I Listen and Repeat — Listening & Visuals (Install Resources) focused on "School Subjects" using visuals, modelling, and Team Points / Gold Stars.',
+                "interaction": "T-Ls / Ls-T",
+                "competency_materials": "Flashcards, realia, whiteboard, slates",
+            },
+            {
+                "minutes": 20,
+                "stage": "Stage 3: Drilling & Phonemic Awareness (Install Resources)",
+                "procedure": 'Guide learners through Stage 3: Drilling & Phonemic Awareness (Install Resources) focused on "School Subjects" using visuals, modelling, and Team Points / Gold Stars.',
+                "interaction": "Whole class / Individual",
+                "competency_materials": "Flashcards, realia, whiteboard, slates",
+            },
+            {
+                "minutes": 5,
+                "stage": "Stage 4: Feedback / Exit Ticket (Assessment)",
+                "procedure": 'Guide learners through Stage 4: Feedback / Exit Ticket (Assessment) focused on "School Subjects" using visuals, modelling, and Team Points / Gold Stars.',
+                "interaction": "Individual / T-Ls",
+                "competency_materials": "Flashcards, realia, whiteboard, slates",
+            },
+        ],
+        "whiteboard_layout": {
+            "left_panel": "Date: [Day, Date]\nSequence 2: School\nSection 2: School Subjects\nTopic: School Subjects",
+            "center_panel": "Session: Session 1: I Sing & Have Fun / I Listen & Repeat\nPhonics: /ʌ/ spelt 'u' (under, number, Sunday); Print UPPERCASE: B, H, K, M (capitalize days)",
+            "right_panel": "Classroom Star Board:\nTeam A ★ ★ ★ | Team B ★ ★ ★\nLearner Slate Practice Zone",
+        },
+    }
+
+    plan = didactic_rules.validate_and_normalize_lesson_plan(
+        old_worker_stub,
+        grade="3PS",
+        sequence_id="3ps-seq-2",
+        section_id="3ps-s2-2",
+        session_id="3ps-listen-repeat",
+        topic="School Subjects",
+    )
+
+    # 1. Zero old-Worker stub sentences survive
+    all_procs = "\n".join(s["procedure"] for s in plan["stages"])
+    assert "Guide learners through" not in all_procs
+    assert "Look, School Subjects!" not in all_procs
+    assert "Show me School Subjects!" not in all_procs
+
+    # 2. Concrete natural vocabulary & timetable dialogue (Arabic, English, maths, Sunday)
+    assert "Arabic" in plan["stages"][1]["procedure"]
+    assert "English" in plan["stages"][1]["procedure"]
+    assert "Echo Star Challenge" in plan["stages"][2]["procedure"]
+
+    # 3. 3PS Session 1 strictly enforces ORAL ONLY (no Print UPPERCASE, no handwriting, no slates)
+    hdr = plan["header"]
+    assert "Print UPPERCASE" not in hdr["subsidiary_objectives"]
+    assert "Print UPPERCASE" not in hdr["phonics_focus"]
+    assert "handwriting mechanics" not in hdr["subsidiary_objectives"].lower()
+    assert "NO written text" in hdr["teaching_materials"]
+    assert "NO written text" in plan["stages"][1]["competency_materials"]
+    assert "Print UPPERCASE" not in plan["whiteboard_layout"]["center_panel"]
+    assert "NO written words" in plan["whiteboard_layout"]["center_panel"]
+    assert "Learner Slate Practice Zone" not in plan["whiteboard_layout"]["right_panel"]
