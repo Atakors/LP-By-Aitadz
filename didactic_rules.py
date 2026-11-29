@@ -2188,22 +2188,98 @@ _CONCRETE_MATERIAL_PREFIXES: Tuple[str, ...] = (
 )
 
 
+_ACTIVITY_HEADER_RE = re.compile(r"^(?:[•\-]\s*)?Activity\s+(\d+)\b", re.IGNORECASE)
+
+
+def get_didactic_stage_activity_spec(stage_spec: Dict[str, Any]) -> Tuple[int, int, str]:
+    """
+    Derive the authentic Algerian Didactic Guide activity count range (min, max, note)
+    for a given stage based on its official duration, stage type, and Guide procedure.
+    Prevents padding short/single-task stages to a rigid 3-activity template.
+    """
+    mins = int(stage_spec.get("minutes", 10) or 10)
+    st_low = str(stage_spec.get("stage", "")).lower()
+    proc_low = str(stage_spec.get("procedure", "")).lower()
+
+    if "exit ticket" in st_low or mins <= 5:
+        return (1, 1, "1 concise 5-minute activity matching the Didactic Guide step (never pad to 2-3)")
+
+    if (
+        "listening for overall idea" in st_low
+        or "set one unambiguous task" in proc_low
+        or "checking initial guesses" in st_low
+        or "anticipation" in st_low
+    ):
+        return (1, 1, "1 focused Didactic Guide task (multiple passes or Think-Pair-Share as prescribed)")
+
+    if all(tok in proc_low for tok in ("1)", "2)", "3)", "4)")):
+        return (3, 4, "3-4 sequential Didactic Guide steps (Drafting -> Self-Proofreading -> Peer Check -> Final Editing)")
+
+    if (
+        ("phase 1" in proc_low and "phase 2" in proc_low and "phase 3" in proc_low)
+        or ("one overall-idea task" in proc_low and "one detail-finding task" in proc_low)
+        or "graded sequence" in proc_low
+    ):
+        return (3, 3, "3 sequential Didactic Guide phases/tasks as prescribed")
+
+    if "phase 1" in proc_low and "phase 2" in proc_low:
+        return (2, 2, "2 Didactic Guide phases (Phase 1 Controlled -> Phase 2 Guided)")
+
+    if mins <= 12:
+        return (1, 2, "1-2 focused activities matching this 8-12 mn Didactic Guide stage")
+
+    return (2, 3, "2-3 progressive activities paced to this 15-30 mn Didactic Guide stage")
+
+
+def _trim_excess_activities(proc_text: str, max_activities: int) -> str:
+    """Trim padded 'Activity N' blocks beyond `max_activities` while keeping concrete materials."""
+    if max_activities <= 0 or not proc_text:
+        return proc_text
+    kept: List[str] = []
+    activity_count = 0
+    dropping = False
+    for raw_line in proc_text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        if _ACTIVITY_HEADER_RE.match(stripped):
+            activity_count += 1
+            if activity_count > max_activities:
+                dropping = True
+                continue
+            dropping = False
+            kept.append(stripped)
+            continue
+        if dropping:
+            # Preserve standalone concrete material lines if they appear after trimmed activities
+            if any(stripped.lower().startswith(p.lower()) for p in _CONCRETE_MATERIAL_PREFIXES):
+                kept.append(stripped)
+            continue
+        kept.append(stripped)
+    return "\n".join(kept) if kept else proc_text
+
+
 def _enrich_stage_procedure(
     proc_clean: str,
     bp_proc: str,
     mins: int,
     is_warmer: bool = False,
+    max_activities: Optional[int] = None,
 ) -> str:
     """
-    Ensure LLM-generated stage procedures contain concrete classroom materials
-    (scripts, reading texts, question cards, forms, tasks, answer keys, and T:/Ls:
-    micro-interactions) and keep 5-minute warmers realistic.
+    Ensure LLM-generated stage procedures match the Didactic Guide activity budget,
+    contain concrete classroom materials (scripts, reading texts, question cards,
+    forms, tasks, answer keys, and T:/Ls: micro-interactions), and keep short stages realistic.
     """
     if not proc_clean:
         return bp_proc
     low = proc_clean.lower()
-    if is_warmer and mins <= 5 and ("scavenger hunt" in low or "activity 3" in low):
+    if is_warmer and mins <= 5 and "scavenger hunt" in low:
         return bp_proc
+
+    if max_activities is not None and max_activities > 0:
+        proc_clean = _trim_excess_activities(proc_clean, max_activities)
+        low = proc_clean.lower()
 
     missing_lines: List[str] = []
     for bp_line in bp_proc.splitlines():
@@ -2233,6 +2309,7 @@ def _reconcile_stage_timings(
     stages: List[Dict[str, Any]],
     blueprint_stages: List[Dict[str, Any]],
     target_total: int = 45,
+    guide_stages: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     """Ensure stage minutes are positive integers that sum strictly to target_total minutes."""
     if not stages:
@@ -2264,12 +2341,19 @@ def _reconcile_stage_timings(
             minutes_list[0] += target_total - sum(minutes_list)
 
     normalized: List[Dict[str, Any]] = []
+    aligned_guide = bool(guide_stages and len(stages) == len(guide_stages))
     for idx, st in enumerate(stages):
         mins = minutes_list[idx]
         bp_st = blueprint_stages[idx] if idx < len(blueprint_stages) else blueprint_stages[-1]
         stage_name = _coerce_text_field(st.get("stage")) or bp_st["stage"]
         raw_proc = st.get("procedure") if st.get("procedure") is not None else st.get("procedure_tasks")
         proc_raw = _coerce_text_field(raw_proc) or bp_st["procedure"]
+        guide_st = (
+            {**guide_stages[idx], "minutes": mins}
+            if aligned_guide and guide_stages is not None
+            else {"stage": stage_name, "minutes": mins, "procedure": proc_raw}
+        )
+        _, max_acts, _ = get_didactic_stage_activity_spec(guide_st)
         proc_clean = sanitize_non_monetary_gamification(scrub_learner_meta_terms(proc_raw))
         is_warmer = idx == 0 or "warm" in stage_name.lower() or "warmer" in stage_name.lower()
         proc_enriched = _enrich_stage_procedure(
@@ -2277,6 +2361,7 @@ def _reconcile_stage_timings(
             bp_st["procedure"],
             mins=mins,
             is_warmer=is_warmer,
+            max_activities=max_acts,
         )
         interaction = _coerce_text_field(st.get("interaction")) or bp_st["interaction"]
         comp_raw = _coerce_text_field(st.get("competency_materials")) or bp_st["competency_materials"]
@@ -2396,13 +2481,12 @@ def _build_rich_stage_procedure(
     script = _build_listening_script(grade, sec, clean_topic, items)
     passage = _build_reading_passage(grade, sec, clean_topic, items)
 
-    # 1. EXIT TICKET / FINAL FEEDBACK
+    # 1. EXIT TICKET / FINAL FEEDBACK (5 mn -> 1 concise formative activity)
     if "exit ticket" in stage_lower:
         return (
-            f"Activity 1 (Ticket to Leave Check): Show 3 quick flashcards ({w1}, {w2}, {w3}) at the door/desks.\n"
+            f"Activity 1 (Ticket to Leave & Star Closure): Show 3 quick flashcards ({w1}, {w2}, {w3}) at the door/desks and close with Gold Stars & Stickers.\n"
             f'T: "Before we finish, name one word or phrase you learnt today and show your confidence card!"\n'
-            f'Ls: Each pupil produces one target item/chunk for "{clean_topic}" and holds up a green/amber/red smiley card.\n'
-            f"Activity 2 (Positive Closure): Award final Gold Stars and Stickers on the Team Chart for effort."
+            f'Ls: Each pupil produces one target item/chunk for "{clean_topic}" and holds up a green/amber/red smiley card.'
         )
 
     # 2. WARMER STAGES (Stage 1 of most sessions)
@@ -2415,6 +2499,13 @@ def _build_rich_stage_procedure(
             f'T: "Great rhythm, Team A and Team B! You earn 1 Gold Star each!"'
         )
     if "(warmer)" in stage_lower or stage_lower.startswith("stage 1: warm-up"):
+        stage_mins = int(stage_spec.get("minutes", 10) or 10)
+        if stage_mins <= 5:
+            return (
+                f"Activity 1 (Diagnostic Flashcard & Phonics Hook): Hold up 4 cards ({w1}, {w2}, {w3}, {w4}) for 2 seconds each and award Team Points for quick recall.\n"
+                f'T: "Look closely! What is this? Sound it out together!"\n'
+                f'Ls: Name each card chorally and clap syllables/target sounds ({phonics_target}) to activate prior knowledge for "{clean_topic}".'
+            )
         return (
             f"Activity 1 (Diagnostic Flashcard Game — 'Quick Flash'): Hold up 4 cards ({w1}, {w2}, {w3}, {w4}) for 2 seconds each.\n"
             f'T: "Look closely! What is this? Sound it out together!"\n'
@@ -2535,20 +2626,19 @@ def _build_rich_stage_procedure(
     if bp_id == "5ps-listen-interact":
         if "stage 2" in stage_lower:
             return (
-                f"Activity 1 (Picture Walk): Display 3 visuals showing {w1}, {w2}, and {w3}; ask simple descriptive prompts.\n"
-                f'T: "Look at the picture! Who do you see? What are they holding?"\n'
-                f"Activity 2 (Think-Pair-Share): Pupils think silently for 30 seconds, share their initial guess with a partner, then share with class."
+                f"Activity 1 (Picture Walk & Think-Pair-Share): Display 3 visuals showing {w1}, {w2}, and {w3}; "
+                f"pupils think silently for 30 seconds, share their initial guess with a partner, then share with the class.\n"
+                f'T: "Look at the picture! Who do you see? What are they holding?" | Ls: Describe visuals and share initial guesses.'
             )
         if "stage 3" in stage_lower:
             return (
-                f"Activity 1 (First Listening Pass — Verify Guesses): Read/play the script once clearly:\n"
+                f"Activity 1 (First Listening Pass & Guess Check): Read/play the script once clearly while pupils verify their initial guesses with green/red self-check cards:\n"
                 f"Listening Script: {script}\n"
-                f"Activity 2 (Self-Check & Class Confirmation): Learners raise green/red cards to confirm whether their initial guess matched."
+                f'T: "Did your initial guess match? Show your green or red card!" | Ls: Raise self-check cards and confirm orally.'
             )
         if "stage 4" in stage_lower:
             return (
-                f"Activity 1 (Second & Third Listening Passes): Play/read the script twice more with clear gestures and mimes (multiple listenings mandatory).\n"
-                f"Activity 2 (Single Unambiguous Overall-Idea Task — True/False):\n"
+                f"Activity 1 (Multi-Pass Listening & Single Overall-Idea Task — KS3 p. 32): Play/read the script twice more with clear mimes (multiple listenings mandatory) and run ONE unambiguous True/False task:\n"
                 f"Task 1: Listen and circle True or False: 1) Meriem knows {w1}. (T/F)  2) They dislike {clean_topic}. (T/F)  3) Amine asks about {w3}. (T/F)\n"
                 f"Answer Key: 1) True  2) False  3) True (encourage self-correction before confirming)."
             )
@@ -2586,15 +2676,14 @@ def _build_rich_stage_procedure(
     if bp_id == "5ps-read-understand":
         if "stage 2" in stage_lower:
             return (
-                f"Activity 1 (Topic Illustrations): Display pictures of {w1} and {w2}; ask learners to describe colours, people, and actions.\n"
-                f'T: "Look at the picture! What can you see? Who is this?"\n'
-                f"Activity 2 (Peer Guessing): Pairs share a 1-sentence initial guess about what the short text is about."
+                f"Activity 1 (Topic Illustrations & Peer Guessing — 5 mn): Display pictures of {w1} and {w2}; pairs describe colours/people/actions and share a 1-sentence initial guess.\n"
+                f'T: "Look at the picture! What can you see? Who is this?" | Ls: Share a brief initial guess with their partner.'
             )
         if "stage 3" in stage_lower:
             return (
-                f"Activity 1 (Silent Reading Verification): Learners read the ~{sec['reading_word_target']}-word text silently for 2 minutes to check their guesses.\n"
+                f"Activity 1 (Silent Reading Verification & Cross-Check — 5 mn): Learners read the ~{sec['reading_word_target']}-word text silently for 2 minutes, then cross-check their guesses with the class:\n"
                 f'Reading Text: "{passage}"\n'
-                f"Activity 2 (Whole-Class Cross-Check): Pairs compare whether their guesses matched the text."
+                f'T: "Did your initial guess match the text?" | Ls: Confirm orally in pairs and whole class.'
             )
         if "stage 4" in stage_lower:
             return (
@@ -2651,10 +2740,10 @@ def _build_rich_stage_procedure(
     if bp_id == "5ps-learn-to-write":
         if "stage 2" in stage_lower:
             return (
-                f"Activity 1 (Model Form + Model Message): Display a completed sample form alongside its ~{sec['writing_word_target']}-word message:\n"
+                f"Activity 1 (Model Form, Model Message & Goal Check — 5 mn): Display a completed sample form alongside its ~{sec['writing_word_target']}-word message and clarify how each note becomes a simple linked sentence:\n"
                 f"Model Form: [ Name: Amine | Topic: {clean_topic} | Key Item: {w1} | Preference: {w2} ]\n"
                 f'Model Message: "Hello! I am Amine. Today I talk about {clean_topic}. I like {w1} and {w2}."\n'
-                f"Activity 2 (Goal Check): Clarify how each note in the form becomes one simple linked sentence."
+                f'T: "Look at how each box in the form turns into one clear sentence!" | Ls: Match each form note to its sentence.'
             )
         if "stage 3" in stage_lower:
             return (
@@ -2674,8 +2763,7 @@ def _build_rich_stage_procedure(
     if bp_id == "5ps-write":
         if "stage 2" in stage_lower:
             return (
-                f"Activity 1 (Diagnostic Recall of Steps): Elicit the 3 steps practiced in 'I Learn to Write' (Read form -> Draft sentences -> Proofread mechanics).\n"
-                f"Activity 2 (Individual Form Prompt Check): Display the target form [ Name | {clean_topic} | {w1} | {w2} ] and verify every field orally.\n"
+                f"Activity 1 (Diagnostic Recall & Individual Form Prompt Check — 5 mn): Recall the 3 writing steps from 'I Learn to Write' and display the target form [ Name | {clean_topic} | {w1} | {w2} ] to verify every field orally.\n"
                 f'T: "What information goes in box 1? Don\'t forget capital letters!" | Ls: Identify each field aloud.'
             )
         if "stage 3" in stage_lower:
@@ -2729,11 +2817,16 @@ def build_system_prompt(
     clean_topic = (topic or "").strip() or sec["title"]
 
     constraints = PEDAGOGICAL_CONSTRAINTS["COMMON"] + PEDAGOGICAL_CONSTRAINTS[g]
-    stages_guide = "\n".join(
-        f"  {i + 1}. {s['stage']} ({s['minutes']} mn) | Interaction: {s['interaction']} | "
-        f"Materials/Competency: {s['competency_materials']}\n     Guide Procedure: {s['procedure']}"
-        for i, s in enumerate(bp["stages"])
-    )
+    stage_lines: List[str] = []
+    for i, s in enumerate(bp["stages"]):
+        min_a, max_a, act_note = get_didactic_stage_activity_spec(s)
+        count_lbl = f"{min_a}" if min_a == max_a else f"{min_a}-{max_a}"
+        stage_lines.append(
+            f"  {i + 1}. {s['stage']} ({s['minutes']} mn) | Didactic Guide Activities: {count_lbl} ({act_note}) | "
+            f"Interaction: {s['interaction']} | Materials/Competency: {s['competency_materials']}\n"
+            f"     Guide Procedure: {s['procedure']}"
+        )
+    stages_guide = "\n".join(stage_lines)
 
     system_prompt = (
         f"You are an expert Algerian Ministry of National Education Primary School English "
@@ -2744,16 +2837,19 @@ def build_system_prompt(
         f"- Handwriting & Writing Rule: {meta['handwriting_style']}\n\n"
         f"MANDATORY DIDACTIC CONSTRAINTS:\n"
         + "\n".join(f"- {c}" for c in constraints)
-        + "\n\nINSTALL RESOURCES & ACTIVITY DEPTH REQUIREMENTS (CRITICAL):\n"
+        + "\n\nDIDACTIC-GUIDE-DRIVEN ACTIVITY DESIGN & DEPTH REQUIREMENTS (CRITICAL):\n"
         "- Never write vague 1-sentence stage summaries (e.g., do NOT write just 'Read a short text' or 'Drill vocabulary').\n"
-        "- Every 'Install Resources', Presentation, Discovery, Practice, Reading, Writing, or Game stage MUST include 2 to 3 numbered, concrete classroom activities separated by newlines ('Activity 1 (...): ...\\nActivity 2 (...): ...\\nActivity 3 (...): ...').\n"
+        "- DO NOT force a fixed number of activities (such as 3 activities) in every stage! Automatically match the exact number of numbered activities ('Activity 1 (...): ...', etc.) to each stage's Didactic Guide budget and duration listed in the user prompt:\n"
+        "  * 5-minute stages (Warm-up, Exit Ticket, Pre-reading, Checking Guesses, Pre-write) and single-task stages (e.g., Listening for Overall Idea): strictly 1 focused classroom activity.\n"
+        "  * 8-12 minute stages (Presentation/Discovery, Communicative Practice, Follow-up, Post-write): 1 to 2 focused activities.\n"
+        "  * 15-30 minute multi-phase core stages (Install Resources, Mechanical Practice, Reading Decoding+Comprehension, Cooperative/Individual Writing, Graded Games): 2 to 3 (or 4 when prescribed by the Guide) progressive activities matching the Guide's exact phases.\n"
         "- Include ready-to-teach classroom content directly inside 'procedure':\n"
-        "  * For Listening stages: include the verbatim 4-line Listening Script (with Algerian pupil names) + 3 concrete oral comprehension questions + drilling/intonation steps.\n"
-        "  * For Reading stages: include the verbatim level-calibrated Reading Text (~20-40 words) + phonics decoding words (segmentation/blending) + concrete comprehension tasks + Answer Key.\n"
+        "  * For Listening stages: include the verbatim 4-line Listening Script (with Algerian pupil names) + concrete oral comprehension task + Answer Key.\n"
+        "  * For Reading stages: include the verbatim level-calibrated Reading Text (~20-40 words) + phonics decoding words + concrete Question Cards/comprehension tasks + Answer Key.\n"
         "  * For Writing stages: include exact letter formation families / model 4-field Form + Word Bank + Model Message + proofreading checklist.\n"
-        "  * For Games / Role-Play stages: include explicit Game Rules, 4 concrete sample items/anagrams/cue cards, and Answer Key.\n"
+        "  * For Games / Role-Play stages: include explicit Game Rules, concrete sample items/anagrams/cue cards, and Answer Key.\n"
         "- Include explicit 'T:' (Teacher script/prompts) and 'Ls:' (Expected learner actions/answers) inside stages.\n"
-        "- For 5-minute Warm-up stages, include 1 to 2 brisk flashcard/phonics starter tasks (never classroom scavenger hunts or multi-step crafts).\n"
+        "- NEVER include time-consuming classroom scavenger hunts or multi-step crafts inside a 5-minute Warm-up.\n"
         "- NEVER use explicit grammar metalanguage ('present simple', 'prepositions', 'SV agreement') in objectives or procedures; refer to target language chunks and word order implicitly.\n"
         "- In 'whiteboard_layout', write concrete topic vocabulary, model sentences, and phonics words (NEVER copy schema description placeholders).\n"
         "- In 'self_reflection', always output '[To be completed by teacher after session]' (never invent past-tense reflections before the lesson is taught).\n\n"
@@ -2784,7 +2880,7 @@ def build_system_prompt(
         '      "minutes": 15,\n'
         '      "time": "15 mn",\n'
         '      "stage": "exact official stage name",\n'
-        '      "procedure": "Activity 1 (Context & Visuals): ...\\nListening Script / Reading Text / Model Form: ...\\nActivity 2 (Guided Practice / Task + Answer Key): ...\\nT: ... | Ls: ... (NO meta-terms like skim/scan/gist/prediction, NO explicit grammar lectures, NO monetary tokens)",\n'
+        '      "procedure": "Concrete numbered activity/activities sized strictly to this stage\'s Didactic Guide activity count and minutes, including verbatim Listening Script / Reading Text / Model Form / Answer Key and T:/Ls: prompts as needed (NO meta-terms like skim/scan/gist/prediction, NO explicit grammar labels, NO monetary tokens)",\n'
         '      "interaction": "T-Ls / Pair / Individual / etc.",\n'
         '      "competency_materials": "Domain/Competency | VAKT Materials"\n'
         "    }\n"
@@ -2796,14 +2892,14 @@ def build_system_prompt(
         "  },\n"
         '  "exit_ticket": "End-of-session formative reflection task",\n'
         '  "whiteboard_layout": {\n'
-        '    "left_panel": "Date, Sequence/Section/Session, Visual Flashcards & Target Vocabulary",\n'
-        '    "center_panel": "Core Model Chunks / Text / Form / Phonics / Line Guides",\n'
-        '    "right_panel": "Classroom Star & Team Points Tracker + Learner Slate Practice"\n'
+        '    "left_panel": "Concrete Date, Sequence/Section, and 5 topic vocabulary words",\n'
+        '    "center_panel": "Concrete model sentences/chunks, short text/form, and target phonics examples",\n'
+        '    "right_panel": "Team A/B Star Board + concrete learner slate practice prompt"\n'
         "  },\n"
         '  "self_reflection": {\n'
-        '    "what_worked": "",\n'
-        '    "what_hindered": "",\n'
-        '    "action_plan": ""\n'
+        '    "what_worked": "[To be completed by teacher after session]",\n'
+        '    "what_hindered": "[To be completed by teacher after session]",\n'
+        '    "action_plan": "[To be completed by teacher after session]"\n'
         "  }\n"
         "}"
     )
@@ -2827,7 +2923,7 @@ def build_system_prompt(
         f"- Target Language Chunks (Teach Implicitly — zero grammar labels): {scrub_learner_meta_terms('; '.join(sec['implicit_grammar']))}\n"
         f"- Phonics / Handwriting Target: {sec['phonics_target']}\n"
         f"- Reading Word Target: ~{sec['reading_word_target']} words | Writing Target: {writing_target_desc}\n\n"
-        f"MANDATORY ORDERED STAGES (MUST SUM TO {duration_minutes} MINUTES, WITH 2-3 DETAILED ACTIVITIES IN EACH INSTALL RESOURCES STAGE):\n{stages_guide}\n"
+        f"MANDATORY ORDERED STAGES (MUST SUM TO {duration_minutes} MINUTES — MATCH EACH STAGE'S DIDACTIC GUIDE ACTIVITY COUNT & PHASES AUTOMATICALLY):\n{stages_guide}\n"
     )
 
     return system_prompt, user_prompt
@@ -3025,6 +3121,9 @@ _WHITEBOARD_PLACEHOLDER_SNIPPETS: Tuple[str, ...] = (
     "visual flashcards & target vocabulary",
     "core model chunks / text / form",
     "classroom star & team points tracker + learner slate practice",
+    "concrete date, sequence/section",
+    "concrete model sentences/chunks",
+    "team a/b star board + concrete learner slate",
 )
 
 
@@ -3081,10 +3180,12 @@ def validate_and_normalize_lesson_plan(
     if isinstance(raw_stages, list) and len(raw_stages) > 0:
         valid_stages = [s for s in raw_stages if isinstance(s, dict)]
         if valid_stages:
+            bp = get_session_blueprint(grade, session_id)
             result["stages"] = _reconcile_stage_timings(
                 valid_stages,
                 baseline["stages"],
                 target_total=duration_minutes,
+                guide_stages=bp["stages"],
             )
 
     # Gamification sanitization

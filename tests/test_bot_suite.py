@@ -703,6 +703,8 @@ def test_admin_stats_and_credit_enforcement_in_bot(monkeypatch, tmp_path: Path):
 
 
 def test_install_resources_stages_have_detailed_activities(tmp_path: Path):
+    import re
+
     test_cases = [
         ("3PS", "3ps-seq-2", "3ps-s2-1", "3ps-listen-repeat", "School Bag & Pen"),
         ("3PS", "3ps-seq-4", "3ps-s4-1", "3ps-read-write", "My Toys"),
@@ -714,26 +716,33 @@ def test_install_resources_stages_have_detailed_activities(tmp_path: Path):
 
     for grade, seq_id, sec_id, ses_id, topic in test_cases:
         sys_p, usr_p = didactic_rules.build_system_prompt(grade, seq_id, sec_id, ses_id, topic)
-        assert "INSTALL RESOURCES & ACTIVITY DEPTH REQUIREMENTS" in sys_p
-        assert "Activity 1" in sys_p
-        assert "WITH 2-3 DETAILED ACTIVITIES IN EACH INSTALL RESOURCES STAGE" in usr_p
+        assert "DIDACTIC-GUIDE-DRIVEN ACTIVITY DESIGN" in sys_p
+        assert "DO NOT force a fixed number of activities" in sys_p
+        assert "MATCH EACH STAGE'S DIDACTIC GUIDE ACTIVITY COUNT" in usr_p
+        assert "Didactic Guide Activities:" in usr_p
 
         plan = didactic_rules.build_default_lesson_plan(grade, seq_id, sec_id, ses_id, topic)
-        install_stages = [
-            s for s in plan["stages"]
-            if any(k in s["stage"].lower() for k in ("install resources", "reading", "write", "pre-write", "stage 2", "stage 3"))
-        ]
-        assert install_stages, f"No install/core stages found for {grade} {ses_id}"
-        for st in install_stages:
+        bp = didactic_rules.get_session_blueprint(grade, ses_id)
+        for st, guide_st in zip(plan["stages"], bp["stages"]):
             proc = st["procedure"]
-            assert "Activity 1" in proc, f"Missing Activity 1 in {grade} {ses_id} {st['stage']}"
-            assert "Activity 2" in proc, f"Missing Activity 2 in {grade} {ses_id} {st['stage']}"
-            assert len(proc.splitlines()) >= 3
+            min_a, max_a, _ = didactic_rules.get_didactic_stage_activity_spec(guide_st)
+            act_matches = re.findall(r"(?im)^(?:[•\-]\s*)?Activity\s+\d+\b", proc)
+            assert min_a <= len(act_matches) <= max_a, (
+                f"{grade} {ses_id} {st['stage']} ({st['minutes']} mn): "
+                f"expected {min_a}-{max_a} activities, got {len(act_matches)}"
+            )
+            assert len(proc.splitlines()) >= 2
             proc_lower = proc.lower()
             for banned_meta in ("skim", "scan", "gist", "prediction"):
                 assert banned_meta not in proc_lower, f"Meta-term {banned_meta} leaked in {grade} {ses_id}"
             for banned_money in ("money", "cash", "coin", "token", "dollar", "dinar"):
                 assert banned_money not in proc_lower, f"Monetary term {banned_money} leaked in {grade} {ses_id}"
+
+        core_stages = [s for s in plan["stages"] if s["minutes"] >= 15]
+        assert core_stages, f"No >=15mn core stages found for {grade} {ses_id}"
+        for st in core_stages:
+            assert "Activity 1" in st["procedure"]
+            assert "Activity 2" in st["procedure"]
 
         out_path = tmp_path / f"{grade}_{ses_id}.docx"
         saved = docx_builder.build_lesson_plan_docx(plan, output_path=str(out_path))
@@ -1372,3 +1381,65 @@ def test_normalizer_fixes_llm_5ps_read_discover_defects():
     assert sr["what_worked"] == "[To be completed by teacher after session]"
     assert sr["what_hindered"] == "[To be completed by teacher after session]"
     assert sr["action_plan"] == "[To be completed by teacher after session]"
+
+
+def test_activity_count_adapts_automatically_per_didactic_guide():
+    import re
+
+    def count_acts(text: str) -> int:
+        return len(re.findall(r"(?im)^(?:[•\-]\s*)?Activity\s+\d+\b", text))
+
+    # 1. Deterministic 5PS I Read and Understand follows authentic Guide pacing (not fixed 3 everywhere)
+    plan_ru = didactic_rules.build_default_lesson_plan(
+        "5PS", "5ps-seq-1", "5ps-s1-2", "5ps-read-understand", "Hobbies"
+    )
+    ru_counts = [count_acts(s["procedure"]) for s in plan_ru["stages"]]
+    assert ru_counts == [1, 1, 1, 3, 2, 1], f"Unexpected 5PS Read & Understand counts: {ru_counts}"
+
+    # 2. Deterministic 5PS I Listen and Interact follows KS3 p. 32 single-task listening rule
+    plan_li = didactic_rules.build_default_lesson_plan(
+        "5PS", "5ps-seq-1", "5ps-s1-1", "5ps-listen-interact", "Jobs"
+    )
+    li_counts = [count_acts(s["procedure"]) for s in plan_li["stages"]]
+    assert li_counts == [1, 1, 1, 1, 2, 1], f"Unexpected 5PS Listen & Interact counts: {li_counts}"
+
+    # 3. If an LLM rigidly outputs 3 activities on EVERY stage, normalizer trims each stage to its Didactic Guide cap
+    padded_llm = {
+        "stages": [
+            {
+                "minutes": 5,
+                "stage": "Stage 1: Warm-up (Warmer)",
+                "procedure": "Activity 1 (Flashcards): Show cards.\nActivity 2 (Extra): Extra game.\nActivity 3 (Padded): Another game.",
+            },
+            {
+                "minutes": 10,
+                "stage": "Stage 2: Presentation / Discovery (Install Resources)",
+                "procedure": "Activity 1 (Text): Review text.\nActivity 2 (Cards): Question cards.\nActivity 3 (Padded): Extra drill.",
+            },
+            {
+                "minutes": 15,
+                "stage": "Stage 3: Mechanical Practice — Controlled & Guided (Install Resources)",
+                "procedure": "Activity 1 (Controlled): Picture drill.\nActivity 2 (Guided): Gap-fill & anagrams.\nActivity 3 (Padded): Extra worksheet.",
+            },
+            {
+                "minutes": 10,
+                "stage": "Stage 4: Communicative Practice / Assessment (Assessment)",
+                "procedure": "Activity 1 (Info-Gap): Pair Q&A.\nActivity 2 (Feedback): Recasts.\nActivity 3 (Padded): Extra quiz.",
+            },
+            {
+                "minutes": 5,
+                "stage": "Stage 5: Feedback / Exit Ticket (Assessment)",
+                "procedure": "Activity 1 (Ticket): Slate sentence.\nActivity 2 (Self-Assess): Extra.\nActivity 3 (T Feedback): Extra.",
+            },
+        ]
+    }
+    normalized = didactic_rules.validate_and_normalize_lesson_plan(
+        padded_llm,
+        grade="5PS",
+        sequence_id="5ps-seq-1",
+        section_id="5ps-s1-2",
+        session_id="5ps-read-discover",
+        topic="Hobbies",
+    )
+    norm_counts = [count_acts(s["procedure"]) for s in normalized["stages"]]
+    assert norm_counts == [1, 2, 2, 2, 1], f"Expected Didactic Guide trimmed counts [1, 2, 2, 2, 1], got {norm_counts}"

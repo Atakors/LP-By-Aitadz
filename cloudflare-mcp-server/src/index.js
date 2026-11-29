@@ -297,8 +297,53 @@ function ensureObjectiveFormula(rawObjective, topic) {
   return `${OBJECTIVE_PREFIX} ${cleaned.charAt(0).toLowerCase()}${cleaned.slice(1)}`;
 }
 
-function buildRichFallbackProcedure(stageName, topic, interaction) {
+function getDidacticMaxActivities(stageName, minutes) {
+  const m = Number(minutes) || 10;
+  const low = String(stageName || "").toLowerCase();
+  if (low.includes("exit ticket") || m <= 5) return 1;
+  if (
+    low.includes("listening for overall idea") ||
+    low.includes("checking initial guesses") ||
+    low.includes("anticipation")
+  ) {
+    return 1;
+  }
+  if (low.includes("mechanical practice") || m <= 12) return 2;
+  if (low.includes("individual drafting")) return 4;
+  return 3;
+}
+
+function trimExcessActivities(procText, maxActivities) {
+  if (!procText || maxActivities <= 0) return procText;
+  const kept = [];
+  let count = 0;
+  let dropping = false;
+  const concreteRe = /^(?:Listening Script:|Reading Text:|Question Cards:|Model Form:|Practice Form:|Word Bank:|Model Message:|Task 1|Task 2|Game Rules:|Answer Key:)/i;
+  for (const rawLine of String(procText).split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (/^(?:[•\-]\s*)?Activity\s+\d+\b/i.test(line)) {
+      count += 1;
+      if (count > maxActivities) {
+        dropping = true;
+        continue;
+      }
+      dropping = false;
+      kept.push(line);
+      continue;
+    }
+    if (dropping) {
+      if (concreteRe.test(line)) kept.push(line);
+      continue;
+    }
+    kept.push(line);
+  }
+  return kept.length > 0 ? kept.join("\n") : procText;
+}
+
+function buildRichFallbackProcedure(stageName, topic, interaction, minutes = 15) {
   const lower = String(stageName || "").toLowerCase();
+  const mins = Number(minutes) || 15;
   if (lower.includes("exit ticket") || lower.includes("feedback")) {
     return (
       `Activity 1 (Ticket to Leave): Show 3 flashcards for "${topic}" and prompt each pupil individually.\n` +
@@ -311,6 +356,20 @@ function buildRichFallbackProcedure(stageName, topic, interaction) {
       `Activity 1 (VAKT Energizer): Display topic visuals for "${topic}" and run a brisk song/flashcard chant.\n` +
       `T: "Look, listen, and clap when you hear the key words!"\n` +
       `Ls: Sing/chant together in ${interaction || "Whole class"} with gestures to earn Team Points.`
+    );
+  }
+  if (mins <= 5 || lower.includes("anticipation") || lower.includes("checking initial guesses")) {
+    return (
+      `Activity 1 (Focused Didactic Step): Display visuals/prompt for "${topic}" and run a concise ${mins}-minute check in ${interaction || "T-Ls"}.\n` +
+      `T: "Look closely and share your answer!" | Ls: Respond orally and check together.`
+    );
+  }
+  if (mins <= 12) {
+    return (
+      `Activity 1 (Context & Guided Model): Present "${topic}" using flashcards, realia, and a short model exchange (no explicit grammar lectures).\n` +
+      `Listening / Reading Model: Amine: "Look at ${topic}!" | Lina: "Is it nice?" | Amine: "Yes, it is great!"\n` +
+      `Activity 2 (Focused Pair Check): Pairs practice in ${interaction || "T-Ls / Pair"} with immediate supportive feedback and Team Points.\n` +
+      `T: "Great teamwork! Check your answers together." | Ls: Verify answers and report aloud.`
     );
   }
   return (
@@ -340,7 +399,7 @@ function buildBaselineStages(args, targetMinutes) {
       minutes: mins[idx],
       time: `${mins[idx]} mn`,
       stage: String(s.stage || `Stage ${idx + 1}`),
-      procedure: buildRichFallbackProcedure(s.stage, topic, s.interaction),
+      procedure: buildRichFallbackProcedure(s.stage, topic, s.interaction, mins[idx]),
       interaction: String(s.interaction || "T-Ls"),
       competency_materials: "Flashcards, realia, whiteboard, slates",
     }));
@@ -543,6 +602,7 @@ export function normalizePlan(rawPlan, args = {}, targetMinutes = null) {
   }
 
   stages = stages.map((st, i) => {
+    const stageTitle = String(st.stage || baselineStages[i]?.stage || `Stage ${i + 1}`);
     const bpProc = baselineStages[i]?.procedure || "";
     let proc = sanitizeNonMonetary(
       scrubMetaTerms(st.procedure || st.procedure_tasks || bpProc)
@@ -550,10 +610,11 @@ export function normalizePlan(rawPlan, args = {}, targetMinutes = null) {
     if (i === 0 && mins[i] <= 5 && /scavenger hunt/i.test(proc) && bpProc) {
       proc = bpProc;
     }
+    proc = trimExcessActivities(proc, getDidacticMaxActivities(stageTitle, mins[i]));
     return {
       minutes: mins[i],
       time: `${mins[i]} mn`,
-      stage: String(st.stage || baselineStages[i]?.stage || `Stage ${i + 1}`),
+      stage: stageTitle,
       procedure: proc,
       interaction: String(st.interaction || baselineStages[i]?.interaction || "T-Ls"),
       competency_materials: sanitizeNonMonetary(
@@ -631,7 +692,7 @@ function buildFallbackPrompts(args, expectedMinutes) {
   const topic = String(args.topic || "Primary English").trim();
   const sysPrompt =
     args.system_prompt ||
-    `You are an Algerian Primary English Didactic Designer. Return ONLY valid JSON for a ${expectedMinutes}-minute ${grade} (${guide.guide}) lesson plan. Handwriting rule: ${guide.handwriting} Every Install Resources / Practice / Reading / Writing stage MUST contain 2-3 numbered classroom activities ('Activity 1 (...): ...\\nActivity 2 (...): ...\\nActivity 3 (...): ...'), verbatim Listening Script / Reading Text / Model Form + Answer Key, and explicit 'T:' / 'Ls:' micro-interactions. No explicit grammar lectures, no learner meta-terms (skim/scan/gist/prediction), and non-monetary classroom rewards only (Gold Stars, Explorer Badges, Team Points, Stickers).`;
+    `You are an Algerian Primary English Didactic Designer. Return ONLY valid JSON for a ${expectedMinutes}-minute ${grade} (${guide.guide}) lesson plan. Handwriting rule: ${guide.handwriting} Automatically match the number of activities in each stage to the Algerian Didactic Guide and stage duration (1 focused activity for 5-mn warm-ups, exit tickets, or single-task stages; 1-2 for 8-12 mn stages; 2-3+ only for 15-30 mn multi-phase stages — NEVER force a fixed 3 activities in every step). Include verbatim Listening Script / Reading Text / Model Form + Answer Key and explicit 'T:' / 'Ls:' micro-interactions. No explicit grammar lectures, no learner meta-terms (skim/scan/gist/prediction), and non-monetary classroom rewards only (Gold Stars, Explorer Badges, Team Points, Stickers).`;
   const userPrompt =
     args.user_prompt ||
     `Create a deeply detailed ${expectedMinutes}-minute ${grade} lesson plan for Sequence "${args.sequence || ""}", Section "${args.section || ""}", Session "${args.session || ""}", Topic "${topic}". Return valid JSON with keys: header, stages, gamification, exit_ticket, whiteboard_layout, self_reflection.`;
