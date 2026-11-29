@@ -354,7 +354,7 @@ function trimExcessActivities(procText, maxActivities) {
   const kept = [];
   let count = 0;
   let dropping = false;
-  const concreteRe = /^(?:Listening Script:|Reading Text:|Question Cards:|Model Form:|Practice Form:|Word Bank:|Model Message:|Task 1|Task 2|Game Rules:|Answer Key:)/i;
+  const concreteRe = /^(?:Song\s*\/\s*Chant:|Card\s+\d+|Listening Script:|Reading Text:|Question Cards:|Model Form:|Practice Form:|Form #\d+:|Word Bank:|Model Message:|Task 1|Task 2|Jumbled Words:|Board Samples:|Pause Rubric:|Game Rules:|Answer Key:)/i;
   for (const rawLine of String(procText).split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line) continue;

@@ -2172,15 +2172,24 @@ def _parse_minutes(time_value: Any, default_minutes: int) -> int:
 
 
 _CONCRETE_MATERIAL_PREFIXES: Tuple[str, ...] = (
+    "Song / Chant:",
     "Listening Script:",
     "Reading Text:",
     "Question Cards:",
+    "Card 1",
+    "Card 2",
+    "Card 3",
     "Model Form:",
     "Practice Form:",
+    "Form #2:",
+    "Form #3:",
     "Word Bank:",
     "Model Message:",
     "Task 1",
     "Task 2",
+    "Jumbled Words:",
+    "Board Samples:",
+    "Pause Rubric:",
     "Game Rules:",
     "Answer Key:",
     "Sample Prompt Material",
@@ -2439,14 +2448,453 @@ def _oral_phonics_only(phonics_target: str) -> str:
     return "Target section sounds — listen, isolate & blend orally (NO writing)"
 
 
+SECTION_CONTENT_PACKS: Dict[str, Dict[str, Any]] = {
+    # ==================== 3PS (12 Sections) ====================
+    "3ps-s1-1": {
+        "cards": ["father", "mother", "brother", "sister", "grandfather", "grandmother"],
+        "chant": '"Hello, father! Hello, mother! / Hello, sister! Hello, brother! / Grandfather, grandmother, come and play! / I love my family every day!"',
+        "dialogue": 'Amine: "Hello, Lina! Who is this?" | Lina: "This is my father, Karim, and this is my mother, Nadia." | Amine: "Who is this boy?" | Lina: "He is my brother, Sami!"',
+        "drills": [
+            'Card 1 (father): T: "Who is this?" -> Ls: "This is my father!"',
+            'Card 2 (mother): T: "Who is this?" -> Ls: "This is my mother!"',
+            'Card 3 (sister): T: "Is this your sister?" -> Ls: "Yes, she is my sister!"',
+        ],
+        "reading": "Hello! I am Amine. This is my family. This is my father and my mother. Sami is my brother. Meriem is my sister. I love my grandfather and grandmother!",
+        "chunks": ["This is my father.", "This is my mother.", "I love my family."],
+    },
+    "3ps-s1-2": {
+        "cards": ["friend", "hello", "goodbye", "six", "seven", "ten"],
+        "chant": '"Hello, hello! What is your name? / I am Amine — let\'s play a game! / One, two, three, four, five, six, seven, / Eight, nine, ten — goodbye, my friend!"',
+        "dialogue": 'Amine: "Hello! What is your name?" | Lina: "Hi! My name is Lina. I am eight. I live in Algiers." | Amine: "Nice to meet you, Lina! I speak Arabic and English." | Lina: "Goodbye, Amine!"',
+        "drills": [
+            'Card 1 (Greeting): T: "Hello! What is your name?" -> Ls: "Hi! My name is Amine."',
+            'Card 2 (Age — 8): T: "How old are you?" -> Ls: "I am eight."',
+            'Card 3 (Home — Oran): T: "Where do you live?" -> Ls: "I live in Oran."',
+        ],
+        "reading": "Hello! My name is Lina. I am eight. I live in Algiers. I speak Arabic and English. Amine is my friend. He is nine. Goodbye, friends!",
+        "chunks": ["Hello! I am Lina.", "I am eight.", "I live in Algiers."],
+    },
+    "3ps-s2-1": {
+        "cards": ["bag", "book", "pencil", "pen", "chair", "table"],
+        "chant": '"Point to the bag, point to the book! / Open your pencil case and look! / Red pen, blue chair, yellow crayon too, / Classroom objects — green and blue!"',
+        "dialogue": 'Amine: "Hello, Lina! What is this?" | Lina: "It is a blue pencil." | Amine: "Where is my red book?" | Lina: "It is on the table, next to your bag!"',
+        "drills": [
+            'Card 1 (blue pencil): T: "What is this?" -> Ls: "It is a blue pencil!"',
+            'Card 2 (red book): T: "What colour is the book?" -> Ls: "It is red!"',
+            'Card 3 (bag on chair): T: "Where is the bag?" -> Ls: "It is on the chair!"',
+        ],
+        "reading": "Hello! I am Amine. This is my school bag. I have a red book, a blue pen, and a yellow pencil. My green eraser is on the table!",
+        "chunks": ["It is a blue pen.", "My book is red.", "The bag is on the chair."],
+    },
+    "3ps-s2-2": {
+        "cards": ["Arabic", "English", "maths", "science", "music", "art"],
+        "chant": '"Sunday, Monday, Tuesday, Wednesday, / Thursday, Friday, Saturday! / Arabic, English, maths, and science, / School is fun! Hip, hip, hooray!"',
+        "dialogue": 'Amine: "Hello, Lina! When do we have Arabic?" | Lina: "On Sunday! And we have English on Monday." | Amine: "Great! When do we have maths?" | Lina: "On Tuesday! I like Arabic, English, and maths!"',
+        "drills": [
+            'Card 1 (Arabic + Sunday): T: "When do we have Arabic?" -> Ls: "On Sunday!"',
+            'Card 2 (English + Monday): T: "When do we have English?" -> Ls: "On Monday!"',
+            'Card 3 (maths + Tuesday): T: "When do we have maths?" -> Ls: "On Tuesday!"',
+        ],
+        "reading": "Hello! I am Amine. I love my school subjects. I have Arabic on Sunday and English on Monday. On Tuesday, I have maths and science. On Thursday, I have art!",
+        "chunks": ["I have Arabic on Sunday.", "We have English on Monday.", "I like maths and art."],
+    },
+    "3ps-s3-1": {
+        "cards": ["house", "bedroom", "kitchen", "living room", "dining room", "bathroom"],
+        "chant": '"Welcome to my house! Come inside and see! / Bedroom, kitchen, living room with me! / Dining room and bathroom, tidy, clean, and bright, / My sweet home is lovely day and night!"',
+        "dialogue": 'Amine: "Welcome to my house, Lina!" | Lina: "Wow! How many rooms are there?" | Amine: "There are two bedrooms, a kitchen, and a big living room." | Lina: "Your house is very nice!"',
+        "drills": [
+            'Card 1 (bedroom): T: "What room is this?" -> Ls: "It is a bedroom!"',
+            'Card 2 (kitchen): T: "Is this the kitchen?" -> Ls: "Yes, it is the kitchen!"',
+            'Card 3 (living room): T: "Show me the living room!" -> Ls: "Here is the living room!"',
+        ],
+        "reading": "Hello! I am Lina. I live in a nice house. There are two bedrooms, a kitchen, a living room, a dining room, and a bathroom. I love my home!",
+        "chunks": ["This is my house.", "It is the kitchen.", "I love my bedroom."],
+    },
+    "3ps-s3-2": {
+        "cards": ["bedroom", "kitchen", "living room", "bathroom", "next to", "opposite"],
+        "chant": '"Where is mother? In the kitchen! / Where is father? In the living room! / Next to the bedroom, opposite the hall, / We can find each room in our home for all!"',
+        "dialogue": 'Amine: "Hi, Lina! Where is your mother?" | Lina: "She is in the kitchen." | Amine: "And where is your bedroom?" | Lina: "My bedroom is next to the bathroom and opposite the living room!"',
+        "drills": [
+            'Card 1 (mother in kitchen): T: "Where is mother?" -> Ls: "She is in the kitchen!"',
+            'Card 2 (bedroom next to bathroom): T: "Where is the bedroom?" -> Ls: "Next to the bathroom!"',
+            'Card 3 (living room opposite kitchen): T: "Where is the living room?" -> Ls: "Opposite the kitchen!"',
+        ],
+        "reading": "Hello! I am Amine. Today my family is at home. Mother is in the kitchen. Father is in the living room. My bedroom is next to the bathroom!",
+        "chunks": ["Mother is in the kitchen.", "My bedroom is next to it.", "Father is in the living room."],
+    },
+    "3ps-s4-1": {
+        "cards": ["ball", "bike", "car", "doll", "kite", "robot"],
+        "chant": '"Bounce the ball and ride the bike! / Fly the kite up in the sky! / Doll and robot, train and car, / Playing with our toys is fun by far!"',
+        "dialogue": 'Amine: "Look at my toy box, Lina!" | Lina: "Wow! Have you got a robot?" | Amine: "Yes, I have got a robot and a red car!" | Lina: "I have got a doll and a blue ball!"',
+        "drills": [
+            'Card 1 (ball): T: "What toy is this?" -> Ls: "It is a ball!"',
+            'Card 2 (robot): T: "Have you got a robot?" -> Ls: "Yes, I have!"',
+            'Card 3 (kite): T: "Is this a kite?" -> Ls: "Yes, it is a kite!"',
+        ],
+        "reading": "Hello! I am Amine. Look at my toys! I have a ball, a bike, a car, and a robot. My sister Lina has a doll and a big kite!",
+        "chunks": ["It is a red ball.", "I have a robot.", "Lina has a doll."],
+    },
+    "3ps-s4-2": {
+        "cards": ["ball", "doll", "kite", "bike", "red", "blue"],
+        "chant": '"What is your favourite toy today? / My red bike! Come out and play! / Blue kite flying, yellow ball, / Favourite toys are best of all!"',
+        "dialogue": 'Amine: "Hi, Lina! What is your favourite toy?" | Lina: "My favourite toy is my pink doll. What about you?" | Amine: "My favourite toy is my red bike!" | Lina: "It is cool!"',
+        "drills": [
+            'Card 1 (red bike): T: "What is your favourite toy?" -> Ls: "My red bike!"',
+            'Card 2 (blue kite): T: "What colour is your kite?" -> Ls: "It is blue!"',
+            'Card 3 (pink doll): T: "Is the doll your favourite toy?" -> Ls: "Yes, it is!"',
+        ],
+        "reading": "Hello! I am Lina. I have many toys at home. My favourite toy is my pink doll. My brother Amine loves his red bike and his blue kite!",
+        "chunks": ["My favourite toy is a bike.", "My kite is blue.", "I like my red ball."],
+    },
+    "3ps-s5-1": {
+        "cards": ["cat", "dog", "canary", "chick", "lamb", "goldfish"],
+        "chant": '"Cat says meow and dog says woof! / Chick says cheep beneath the roof! / Yellow canary, goldfish bright, / Pets make every home delight!"',
+        "dialogue": 'Amine: "Hi, Lina! Have you got a pet?" | Lina: "Yes, I have a small cat. Its name is Mimi." | Amine: "Have you got a goldfish too?" | Lina: "No, I have a yellow canary!"',
+        "drills": [
+            'Card 1 (cat): T: "Have you got a pet?" -> Ls: "Yes, I have a cat!"',
+            'Card 2 (dog): T: "What pet is this?" -> Ls: "It is a dog!"',
+            'Card 3 (goldfish): T: "Is this a goldfish?" -> Ls: "Yes, it is a goldfish!"',
+        ],
+        "reading": "Hello! I am Amine. I love pets! I have a cute cat. Its name is Mimi. My friend Lina has a yellow canary and a small orange goldfish.",
+        "chunks": ["I have a cat.", "Its name is Mimi.", "Lina has a goldfish."],
+    },
+    "3ps-s5-2": {
+        "cards": ["tail", "bill", "feather", "fin", "long", "small"],
+        "chant": '"Long tail wagging, small black nose! / Soft white feathers, tiny toes! / Orange fin and little bill, / Describe your pet — it\'s quite a thrill!"',
+        "dialogue": 'Amine: "Look at my cat, Lina! It has a long tail and soft hair." | Lina: "My canary has yellow feathers and a small bill!" | Amine: "And what about your goldfish?" | Lina: "It has a short orange fin!"',
+        "drills": [
+            'Card 1 (long tail): T: "What has the cat got?" -> Ls: "It has a long tail!"',
+            'Card 2 (small bill): T: "Has the canary got a small bill?" -> Ls: "Yes, it has!"',
+            'Card 3 (short fin): T: "Has the goldfish got a fin?" -> Ls: "Yes, a short fin!"',
+        ],
+        "reading": "Hello! This is my pet canary, Coco. It is small and yellow. It has soft feathers and a short bill. My cat Mimi has white hair and a long tail!",
+        "chunks": ["My cat has a long tail.", "It has a small bill.", "The fish has a short fin."],
+    },
+    "3ps-s6-1": {
+        "cards": ["birthday", "party", "invitation", "guests", "cake", "Saturday"],
+        "chant": '"Happy birthday! Come and play! / You are invited on Saturday! / Red balloons and friends so sweet, / Birthday party — what a treat!"',
+        "dialogue": 'Amine: "Hello, Lina! You are invited to my birthday party!" | Lina: "Thank you, Amine! When is your party?" | Amine: "On Saturday at three o\'clock!" | Lina: "Great! I am happy to come!"',
+        "drills": [
+            'Card 1 (Invitation): T: "You are invited to my party!" -> Ls: "Thank you! When is it?"',
+            'Card 2 (Saturday): T: "When is the birthday party?" -> Ls: "On Saturday!"',
+            'Card 3 (Guests): T: "Who comes to the party?" -> Ls: "My friends and guests!"',
+        ],
+        "reading": "Dear Lina, you are invited to my birthday party on Saturday! All our friends are guests. There are red and blue balloons. Please come and have fun! Amine.",
+        "chunks": ["You are invited to my party.", "The party is on Saturday.", "Thank you, Amine!"],
+    },
+    "3ps-s6-2": {
+        "cards": ["cake", "candles", "juice", "sweets", "eyes", "mouth"],
+        "chant": '"Touch your eyes, your nose, your ears! / Smile with your mouth and give three cheers! / Candles, cake, and juice so sweet, / Happy birthday — let us eat!"',
+        "dialogue": 'Amine: "Happy birthday, Lina! Look at the big cake and eight candles!" | Lina: "Thank you! Have some juice and sweets!" | Amine: "Look at my funny face: big eyes and red cheeks!" | Lina: "I am so happy!"',
+        "drills": [
+            'Card 1 (cake & candles): T: "What is on the table?" -> Ls: "A cake and candles!"',
+            'Card 2 (eyes & nose): T: "Touch your eyes and nose!" -> Ls: "Here are my eyes and nose!"',
+            'Card 3 (happy): T: "How do you feel today?" -> Ls: "I am happy and excited!"',
+        ],
+        "reading": "Today is Lina's birthday celebration! On the table, there is a big cake, eight candles, juice, and sweets. We paint funny eyes, noses, and cheeks. Everyone is happy!",
+        "chunks": ["There is a big cake.", "Touch your eyes and nose.", "I am very happy!"],
+    },
+    # ==================== 4PS (10 Sections) ====================
+    "4ps-s1-1": {
+        "cards": ["uncle", "aunt", "cousin", "teacher", "doctor", "farmer"],
+        "chant": '"Meet my uncle, meet my aunt! / Meet my cousin — yes, you can! / Teacher, doctor, farmer too, / Extended family, kind and true!"',
+        "dialogue": 'Meriem: "Hello, Yacine! Who is that man in the photo?" | Yacine: "He is my uncle, Omar. He is thirty and he is a doctor." | Meriem: "And who is she?" | Yacine: "She is my aunt, Amina. She is a teacher in Oran."',
+        "drills": [
+            'Card 1 (uncle — doctor): T: "What is your uncle\'s job?" -> Ls: "He is a doctor!"',
+            'Card 2 (aunt — teacher): T: "Who is she?" -> Ls: "She is my aunt. She is a teacher!"',
+            'Card 3 (cousin — 12): T: "How old is your cousin?" -> Ls: "He is twelve!"',
+        ],
+        "reading": "Hello! My name is Yacine. I have a big family in Oran. My uncle Omar is thirty; he is a doctor. My aunt Amina is a teacher. My cousin Karim is twelve.",
+        "chunks": ["My uncle is a doctor.", "My aunt is a teacher.", "My cousin lives in Oran."],
+        "form1": "[ Name: Yacine | Relative: Uncle Omar | Age: 30 | Job: doctor ]",
+        "form2": "[ Name: Meriem | Relative: Aunt Amina | Age: 28 | Job: teacher ]",
+    },
+    "4ps-s1-2": {
+        "cards": ["Algeria", "Algerian", "English", "Arabic", "French", "friend"],
+        "chant": '"From Algeria to the world so wide, / Friends and e-pals side by side! / Arabic, English, French we say, / Count to thirty every day!"',
+        "dialogue": 'Meriem: "Hi, Yacine! Who is your new e-pal?" | Yacine: "His name is Jack. He is ten and he is British." | Meriem: "Where does he live?" | Yacine: "He lives in London and he speaks English!"',
+        "drills": [
+            'Card 1 (Algeria / Algerian): T: "What is your nationality?" -> Ls: "I am Algerian!"',
+            'Card 2 (London / English): T: "What language does Jack speak?" -> Ls: "He speaks English!"',
+            'Card 3 (Age — 10): T: "How old is your friend?" -> Ls: "He is ten!"',
+        ],
+        "reading": "Hello! My name is Meriem. I am nine and I am Algerian. I live in Algiers and I speak Arabic and English. My e-pal Jack is British. He lives in London.",
+        "chunks": ["I am Algerian.", "I live in Algiers.", "My friend speaks English."],
+        "form1": "[ Name: Meriem | Age: 9 | Nationality: Algerian | Language: Arabic, English ]",
+        "form2": "[ Name: Jack | Age: 10 | Nationality: British | Language: English ]",
+    },
+    "4ps-s2-1": {
+        "cards": ["classroom", "library", "canteen", "schoolyard", "staffroom", "trees"],
+        "chant": '"Welcome to our lovely school! / Big classrooms and a library cool! / Clean canteen and schoolyard bright, / Green trees waving in the light!"',
+        "dialogue": 'Meriem: "Hello, Yacine! Tell me about your school!" | Yacine: "My school is big and clean. There are twelve classrooms and a quiet library." | Meriem: "Is there a canteen?" | Yacine: "Yes, there is a nice canteen and a big schoolyard with green trees!"',
+        "drills": [
+            'Card 1 (library): T: "Is there a library in your school?" -> Ls: "Yes, there is a quiet library!"',
+            'Card 2 (canteen): T: "What is the canteen like?" -> Ls: "It is clean and nice!"',
+            'Card 3 (schoolyard): T: "What is in the schoolyard?" -> Ls: "There are green trees!"',
+        ],
+        "reading": "Hello! My name is Lina. My school in Blida is big and clean. There are twelve classrooms, a library, a canteen, and a staffroom. In the schoolyard, there are green trees and flowers.",
+        "chunks": ["There is a quiet library.", "The canteen is clean.", "There are trees in the schoolyard."],
+        "form1": "[ School: El-Amel Primary | Facility 1: library | Facility 2: canteen | Description: big and clean ]",
+        "form2": "[ School: En-Najah Primary | Facility 1: classroom | Facility 2: schoolyard | Description: nice with trees ]",
+    },
+    "4ps-s2-2": {
+        "cards": ["library", "canteen", "staffroom", "on the left", "on the right", "opposite"],
+        "chant": '"On the left, the library door! / On the right, the classroom floor! / Opposite the green schoolyard, / Finding places is not hard!"',
+        "dialogue": 'Meriem: "Excuse me, Yacine! Where is the library?" | Yacine: "It is on the left, next to the staffroom." | Meriem: "And where is the canteen?" | Yacine: "The canteen is on the right, opposite the schoolyard!"',
+        "drills": [
+            'Card 1 (library — on the left): T: "Where is the library?" -> Ls: "It is on the left!"',
+            'Card 2 (canteen — opposite schoolyard): T: "Where is the canteen?" -> Ls: "Opposite the schoolyard!"',
+            'Card 3 (staffroom — next to library): T: "Where is the staffroom?" -> Ls: "Next to the library!"',
+        ],
+        "reading": "Welcome to our school map! The library is on the left, next to the staffroom. Our classroom is in front of the schoolyard. The clean canteen is on the right, opposite the classrooms.",
+        "chunks": ["The library is on the left.", "The canteen is on the right.", "It is opposite the schoolyard."],
+        "form1": "[ School Map: Lina's School | Library: on the left | Canteen: on the right | Staffroom: next to library ]",
+        "form2": "[ School Map: Amine's School | Classroom: in front of yard | Canteen: opposite classroom | Library: next to staffroom ]",
+    },
+    "4ps-s3-1": {
+        "cards": ["football", "swimming", "drawing", "summer", "winter", "weekend"],
+        "chant": '"Fun time, fun time on the weekend! / Playing sports with every friend! / Swimming in summer, drawing at home, / Happy and excited wherever we roam!"',
+        "dialogue": 'Meriem: "Hi, Yacine! What is your favourite fun-time activity?" | Yacine: "I love playing football outdoors at the weekend!" | Meriem: "Do you like swimming in summer?" | Yacine: "Yes, I am very happy when I swim in summer!"',
+        "drills": [
+            'Card 1 (football): T: "What sport do you like?" -> Ls: "I like playing football!"',
+            'Card 2 (swimming / summer): T: "When do you go swimming?" -> Ls: "In summer!"',
+            'Card 3 (weekend): T: "How do you feel at the weekend?" -> Ls: "I feel happy and excited!"',
+        ],
+        "reading": "Hello! I am Yacine. At the weekend, I love outdoor fun-time activities with my friends. In summer, I enjoy swimming at the beach. In spring and autumn, I play team football in the park. I always feel happy!",
+        "chunks": ["I love playing football.", "I enjoy swimming in summer.", "We play at the weekend."],
+        "form1": "[ Name: Yacine | Activity: football | Season: spring | Feeling: happy ]",
+        "form2": "[ Name: Meriem | Activity: swimming | Season: summer | Feeling: excited ]",
+    },
+    "4ps-s3-2": {
+        "cards": ["board games", "card games", "cord skipping", "hide and seek", "chess", "tag"],
+        "chant": '"Hide and seek around the tree! / Cord skipping — jump with me! / Board games, card games on the floor, / Playing together makes us laugh more!"',
+        "dialogue": 'Meriem: "Hi, Yacine! Let\'s play a game in the schoolyard!" | Yacine: "Great idea! What is your favourite game?" | Meriem: "I love cord skipping and hide and seek. What about you?" | Yacine: "I prefer board games and card games with my cousins!"',
+        "drills": [
+            'Card 1 (hide and seek): T: "What is your favourite game?" -> Ls: "My favourite game is hide and seek!"',
+            'Card 2 (cord skipping): T: "Do you like cord skipping?" -> Ls: "Yes, I love cord skipping!"',
+            'Card 3 (board games): T: "Where do you play board games?" -> Ls: "At home with my family!"',
+        ],
+        "reading": "Hello! I am Meriem. During break time in the schoolyard, my friends and I play fun games. I love cord skipping and hide and seek. At home, my brother Yacine prefers playing board games and card games with our cousins.",
+        "chunks": ["I love hide and seek.", "She likes cord skipping.", "We play board games."],
+        "form1": "[ Name: Meriem | Outdoor Game: hide and seek | Indoor Game: board games | Partner: friends ]",
+        "form2": "[ Name: Yacine | Outdoor Game: cord skipping | Indoor Game: card games | Partner: cousins ]",
+    },
+    "4ps-s4-1": {
+        "cards": ["bread", "apple", "banana", "tomato", "milk", "water"],
+        "chant": '"Apples, bananas, fresh and sweet! / Vegetables and fish to eat! / Drink clean water, milk each day, / Healthy food keeps us strong at play!"',
+        "dialogue": 'Meriem: "Hi, Yacine! What is in your healthy lunchbox?" | Yacine: "I have bread, chicken, a red apple, and fresh water." | Meriem: "Do you like vegetables?" | Yacine: "Yes! I eat tomatoes and potatoes, and I drink milk every morning!"',
+        "drills": [
+            'Card 1 (apple): T: "Do you eat healthy fruit?" -> Ls: "Yes, I eat an apple!"',
+            'Card 2 (milk / water): T: "What healthy drink do you like?" -> Ls: "I drink milk and water!"',
+            'Card 3 (vegetables): T: "Is tomato a healthy vegetable?" -> Ls: "Yes, it is healthy!"',
+        ],
+        "reading": "Hello! I am Lina. Every day I eat healthy food to stay strong. For breakfast, I have bread, cereals, and a glass of milk. For lunch, I eat fish, vegetables, an orange, and a banana. I always drink fresh water.",
+        "chunks": ["I eat healthy fruit.", "I drink fresh water.", "Apples and bananas are healthy."],
+        "form1": "[ Name: Lina | Breakfast: bread and milk | Fruit: apple, banana | Drink: water ]",
+        "form2": "[ Name: Amine | Breakfast: cereals and milk | Fruit: orange | Drink: fresh juice ]",
+    },
+    "4ps-s4-2": {
+        "cards": ["head", "shoulders", "knees", "toes", "toothache", "flu"],
+        "chant": '"Head, shoulders, knees, and toes! / Wash your hands and wipe your nose! / Brush your teeth and eat good food, / Stay healthy, strong, and in a great mood!"',
+        "dialogue": 'Meriem: "What is the matter, Yacine? You look tired." | Yacine: "I have a bad toothache!" | Meriem: "Oh no! Brush your teeth every day and do not eat too many sweets." | Yacine: "Thank you! I will visit the dentist today."',
+        "drills": [
+            'Card 1 (toothache): T: "What is the matter?" -> Ls: "I have a toothache!"',
+            'Card 2 (Advice — brush teeth): T: "Give health advice!" -> Ls: "Brush your teeth! Do not eat many sweets!"',
+            'Card 3 (flu): T: "He has the flu. What advice?" -> Ls: "Drink warm water and rest!"',
+        ],
+        "reading": "Hello! I am Yacine. Yesterday my friend Amine had a stomachache and a headache. The doctor gave him simple health advice: Wash your hands before meals, eat healthy fruit, drink clean water, and do not eat junk food!",
+        "chunks": ["I have a toothache.", "Wash your hands.", "Do not eat junk food."],
+        "form1": "[ Name: Amine | Health Problem: toothache | Do: brush your teeth | Do Not: eat too many sweets ]",
+        "form2": "[ Name: Lina | Health Problem: flu | Do: drink warm water | Do Not: go out in the cold ]",
+    },
+    "4ps-s5-1": {
+        "cards": ["cow", "sheep", "goat", "chicken", "horse", "duck"],
+        "chant": '"On the farm, what do we see? / Cow and sheep and goat with me! / Horse and duck and little chick, / Eating grass and grains so quick!"',
+        "dialogue": 'Meriem: "Welcome to my grandfather\'s farm, Yacine!" | Yacine: "Look at the big cow and the white sheep! What does the cow eat?" | Meriem: "The cow eats green grass. It has horns and a long tail." | Yacine: "And the chickens eat seeds and grains!"',
+        "drills": [
+            'Card 1 (cow / grass): T: "What does the cow eat?" -> Ls: "The cow eats grass!"',
+            'Card 2 (chicken / grains): T: "What does the chicken eat?" -> Ls: "It eats seeds and grains!"',
+            'Card 3 (duck / beak): T: "What has the duck got?" -> Ls: "It has feathers and a beak!"',
+        ],
+        "reading": "Hello! I am Yacine. Today I visit my uncle's farm in the countryside. On the farm, there is a big cow, a white sheep, a goat, a fast horse, and many chickens. The cow and sheep eat green grass, while the chickens and ducks eat seeds and grains.",
+        "chunks": ["The cow eats grass.", "Chickens eat seeds and grains.", "The goat has two horns."],
+        "form1": "[ Farm Animal: Cow | Body Parts: horns, long tail | Food: grass | Place: farm ]",
+        "form2": "[ Farm Animal: Chicken | Body Parts: feathers, beak | Food: seeds and grains | Place: farm ]",
+    },
+    "4ps-s5-2": {
+        "cards": ["lion", "giraffe", "elephant", "zebra", "panda", "tiger"],
+        "chant": '"At the zoo, come take a look! / Just like pictures in a book! / Tall giraffe and lion strong, / Elephant trunk so big and long!"',
+        "dialogue": 'Meriem: "Look at the zoo animals, Yacine! That giraffe is so tall!" | Yacine: "Yes, it eats green leaves and grass. Look at the lion over there!" | Meriem: "The lion is big and fast. What does it eat?" | Yacine: "It eats meat, and the cute panda eats bamboo!"',
+        "drills": [
+            'Card 1 (giraffe — tall): T: "Describe the giraffe!" -> Ls: "The giraffe is very tall!"',
+            'Card 2 (lion — meat): T: "What does the lion eat?" -> Ls: "The lion eats meat!"',
+            'Card 3 (elephant — big): T: "Describe the elephant!" -> Ls: "The elephant is big and strong!"',
+        ],
+        "reading": "Hello! Last Saturday, my class visited the Ben Aknoun Zoo in Algiers. We saw a big lion, a fast tiger, a striped zebra, a tall giraffe, and a huge elephant. Lions and tigers eat meat, while giraffes, zebras, and elephants eat grass and leaves.",
+        "chunks": ["The giraffe is tall.", "The lion eats meat.", "The elephant is very big."],
+        "form1": "[ Zoo Animal: Lion | Feature: big and fast | Food: meat | Habitat: savannah / zoo ]",
+        "form2": "[ Zoo Animal: Giraffe | Feature: very tall | Food: grass and leaves | Habitat: savannah / zoo ]",
+    },
+    # ==================== 5PS (6 Sections) ====================
+    "5ps-s1-1": {
+        "cards": ["farmer", "teacher", "doctor", "dentist", "hospital", "school"],
+        "dialogue": 'Amine: "Hi, Meriem! What is your father\'s job?" | Meriem: "He is a doctor. He works in a hospital." | Amine: "Nice! And what about your mother?" | Meriem: "She is a teacher. She works at a primary school!"',
+        "drills": [
+            'Card 1 (doctor / hospital): T: "Where does a doctor work?" -> Ls: "A doctor works in a hospital!"',
+            'Card 2 (teacher / school): T: "What is her job?" -> Ls: "She is a teacher at a school!"',
+            'Card 3 (farmer / farm): T: "Where does a farmer work?" -> Ls: "A farmer works on a farm!"',
+        ],
+        "reading": "Hello! I am Yacine. My father is a doctor in a hospital. My mother is a teacher at school.",
+        "chunks": ["My father is a doctor.", "He works in a hospital.", "My mother is a teacher."],
+        "form1": "[ Name: Amine | Relative: Father | Job: doctor | Workplace: hospital ]",
+        "form2": "[ Name: Lina | Relative: Mother | Job: teacher | Workplace: school ]",
+        "form3": "[ Name: Yacine | Relative: Uncle | Job: farmer | Workplace: farm ]",
+        "model_message": "My father is a doctor. He works in a hospital.",
+        "tf_items": "1) Meriem's father is a doctor. (T/F)  2) He works on a farm. (T/F)  3) Meriem's mother is a teacher. (T/F)",
+        "tf_key": "1) True  2) False (he works in a hospital)  3) True",
+        "detail_key": "Name: Yacine; Father: doctor (hospital); Mother: teacher (school)",
+    },
+    "5ps-s1-2": {
+        "cards": ["playing football", "riding a bike", "painting", "swimming", "playing chess", "taking pictures"],
+        "dialogue": 'Amine: "Hi, Meriem! What is your favourite hobby?" | Meriem: "I love painting and swimming on Saturday! What about you?" | Amine: "I enjoy playing football in the park and riding a bike." | Meriem: "Do you like playing chess?" | Amine: "Yes, I do!"',
+        "drills": [
+            'Card 1 (painting): T: "What is your favourite hobby?" -> Ls: "I love painting!"',
+            'Card 2 (playing football): T: "Do you enjoy playing football?" -> Ls: "Yes, I enjoy playing football!"',
+            'Card 3 (riding a bike): T: "When do you ride a bike?" -> Ls: "On Saturday in the park!"',
+        ],
+        "reading": "Hello! I am Yacine. I love playing football on Saturday. My sister Lina enjoys painting and swimming at the weekend.",
+        "chunks": ["I love playing football.", "Lina enjoys painting.", "We swim at the weekend."],
+        "form1": "[ Name: Amine | Favourite Hobby: playing football | Second Hobby: riding a bike | Day: Saturday ]",
+        "form2": "[ Name: Lina | Favourite Hobby: painting | Second Hobby: swimming | Day: Friday ]",
+        "form3": "[ Name: Yacine | Favourite Hobby: playing chess | Second Hobby: taking pictures | Day: weekend ]",
+        "model_message": "I am Amine. I love playing football on Saturday.",
+        "tf_items": "1) Meriem loves painting and swimming. (T/F)  2) Amine dislikes playing football. (T/F)  3) Amine likes playing chess. (T/F)",
+        "tf_key": "1) True  2) False (he enjoys playing football)  3) True",
+        "detail_key": "Name: Yacine & Lina; Hobbies: playing football, painting, swimming",
+    },
+    "5ps-s2-1": {
+        "cards": ["hospital", "school", "park", "post office", "the baker's", "restaurant"],
+        "dialogue": 'Amine: "Hi, Meriem! Tell me about your hometown." | Meriem: "In my town, there is a big park and a modern hospital." | Amine: "Where is the post office?" | Meriem: "It is opposite the baker\'s and next to our school!"',
+        "drills": [
+            'Card 1 (post office / opposite baker\'s): T: "Where is the post office?" -> Ls: "It is opposite the baker\'s!"',
+            'Card 2 (park / big): T: "Is there a park in your town?" -> Ls: "Yes, there is a big park!"',
+            'Card 3 (hospital / next to school): T: "Where is the hospital?" -> Ls: "It is next to the school!"',
+        ],
+        "reading": "Hello! I live in Blida. In my hometown, there is a big park, a hospital, a post office, and a nice restaurant. My school is next to the baker's.",
+        "chunks": ["There is a big park.", "The post office is opposite the baker's.", "My school is next to the hospital."],
+        "form1": "[ Name: Amine | Town: Blida | Amenity 1: big park | Location: next to the hospital ]",
+        "form2": "[ Name: Meriem | Town: Oran | Amenity 1: post office | Location: opposite the baker's ]",
+        "form3": "[ Name: Yacine | Town: Setif | Amenity 1: restaurant | Location: near the school ]",
+        "model_message": "Hello! I live in Blida. There is a big park next to the hospital.",
+        "tf_items": "1) There is a big park in Meriem's town. (T/F)  2) There is no hospital. (T/F)  3) The post office is next to the school. (T/F)",
+        "tf_key": "1) True  2) False (there is a modern hospital)  3) True",
+        "detail_key": "Town: Blida; Amenities: park, hospital, post office, restaurant, school, the baker's",
+    },
+    "5ps-s2-2": {
+        "cards": ["traffic lights", "signs", "bridge", "pedestrian crossing", "corner", "sidewalk"],
+        "dialogue": 'Amine: "Excuse me, Meriem! How do I get to the post office?" | Meriem: "Go straight ahead past the traffic lights and cross at the pedestrian crossing." | Amine: "Then do I turn left or right?" | Meriem: "Turn right at the corner. It is opposite the park!"',
+        "drills": [
+            'Card 1 (Go straight): T: "How do I get to the park?" -> Ls: "Go straight ahead past the traffic lights!"',
+            'Card 2 (Turn right): T: "Where do I turn?" -> Ls: "Turn right at the corner!"',
+            'Card 3 (Cross safely): T: "Where do we cross the street?" -> Ls: "At the pedestrian crossing!"',
+        ],
+        "reading": "Hello! Here is the way to my school. Walk on the sidewalk and go straight past the traffic lights. Cross at the pedestrian crossing, then turn left at the corner.",
+        "chunks": ["Go straight past the traffic lights.", "Turn right at the corner.", "Cross at the pedestrian crossing."],
+        "form1": "[ Place: Post Office | Step 1: go straight | Step 2: cross at pedestrian crossing | Step 3: turn right at the corner ]",
+        "form2": "[ Place: Library | Step 1: walk on the sidewalk | Step 2: pass the bridge | Step 3: turn left at traffic lights ]",
+        "form3": "[ Place: Park | Step 1: go straight | Step 2: follow the signs | Step 3: stop opposite the baker's ]",
+        "model_message": "To reach the post office, go straight, cross at the pedestrian crossing, and turn right.",
+        "tf_items": "1) Amine asks the way to the post office. (T/F)  2) Meriem tells him to turn left. (T/F)  3) He crosses at the pedestrian crossing. (T/F)",
+        "tf_key": "1) True  2) False (she says turn right at the corner)  3) True",
+        "detail_key": "Place: school; Steps: sidewalk, traffic lights, pedestrian crossing, turn left at the corner",
+    },
+    "5ps-s3-1": {
+        "cards": ["beach", "mountain", "seaside", "camping", "forest", "summer"],
+        "dialogue": 'Amine: "Hi, Meriem! Where are you going for the summer holidays?" | Meriem: "I am going to the seaside in Bejaia with my family!" | Amine: "What will you do at the beach?" | Meriem: "We will swim, build sandcastles, and visit the green forest!"',
+        "drills": [
+            'Card 1 (beach / summer): T: "Where do you go in summer?" -> Ls: "I go to the beach!"',
+            'Card 2 (mountain / winter): T: "Where do you go in winter?" -> Ls: "We go to the mountain!"',
+            'Card 3 (camping / forest): T: "Do you like camping?" -> Ls: "Yes, we go camping in the forest!"',
+        ],
+        "reading": "Hello! I am Yacine from Blida. Every summer holiday, my family visits the seaside in Bejaia. We stay at a nice hotel near the beach. In the morning, we swim and build sandcastles. In spring, we love camping in the green mountain forest.",
+        "chunks": ["We visit the seaside in summer.", "We build sandcastles on the beach.", "My family loves camping in the forest."],
+        "form1": "[ Name: Amine | Season: summer | Destination: Bejaia beach | Activities: swimming, building sandcastles ]",
+        "form2": "[ Name: Meriem | Season: spring | Destination: Chrea mountain | Activities: camping, walking in the forest ]",
+        "form3": "[ Name: Yacine | Season: winter | Destination: Tikjda | Activities: staying at a hotel, playing in snow ]",
+        "model_message": "Hello! I am Amine. In summer, my family visits the beach in Bejaia. We love swimming and building sandcastles.",
+        "tf_items": "1) Meriem goes to the seaside in Bejaia. (T/F)  2) She goes alone without her family. (T/F)  3) They will swim and build sandcastles. (T/F)",
+        "tf_key": "1) True  2) False (she goes with her family)  3) True",
+        "detail_key": "Name: Yacine; Summer: seaside in Bejaia (hotel, swim, sandcastles); Spring: camping in mountain forest",
+    },
+    "5ps-s3-2": {
+        "cards": ["car", "plane", "train", "bus", "boat", "metro"],
+        "dialogue": 'Amine: "Hi, Meriem! How do you travel to Constantine?" | Meriem: "We travel by train! It is fast and comfortable." | Amine: "Do you like travelling by plane?" | Meriem: "Yes, I love travelling by plane and buying souvenirs at the market!"',
+        "drills": [
+            'Card 1 (by train): T: "How do you travel to Oran?" -> Ls: "I travel by train!"',
+            'Card 2 (by plane): T: "What is your favourite way of travelling?" -> Ls: "I love travelling by plane!"',
+            'Card 3 (by car / countryside): T: "How do you visit the countryside?" -> Ls: "We go by car!"',
+        ],
+        "reading": "Hello! I am Lina. I love travelling across Algeria with my parents. We go to the countryside by car and visit Oran by comfortable train. In Algiers, we ride the clean metro. My favourite way of travelling is by plane because it is fast!",
+        "chunks": ["We travel to Oran by train.", "I love travelling by plane.", "We visit the countryside by car."],
+        "form1": "[ Name: Amine | Destination: Oran | Transport: train | Reason: fast and comfortable ]",
+        "form2": "[ Name: Lina | Destination: countryside | Transport: car | Activity: visiting the market ]",
+        "form3": "[ Name: Yacine | Destination: Tamanrasset | Transport: plane | Activity: buying souvenirs ]",
+        "model_message": "Hello! I am Amine. I love travelling to Oran by train with my family because it is fast and comfortable.",
+        "tf_items": "1) Meriem travels to Constantine by train. (T/F)  2) She thinks the train is slow. (T/F)  3) She loves travelling by plane. (T/F)",
+        "tf_key": "1) True  2) False (she says it is fast and comfortable)  3) True",
+        "detail_key": "Name: Lina; Transport: car (countryside), train (Oran), metro (Algiers), plane (favourite)",
+    },
+}
+
+
+def _clean_vocab_token(raw: str) -> str:
+    """Clean a raw curriculum vocabulary token into a single natural flashcard phrase."""
+    txt = str(raw or "").strip()
+    if not txt:
+        return ""
+    # Strip parenthetical morphological suffix lists like "(-sh, -ch, -an)" or "(-er, -or, -ist)"
+    txt = re.sub(r"\s*\([^)]*[-,][^)]*\)", "", txt).strip()
+    # Normalize optional plural markers like "sign(s)" -> "signs"
+    txt = re.sub(r"\(s\)", "s", txt, flags=re.IGNORECASE)
+    # Collapse slash-packed alternatives cleanly ("father/dad" -> "father", "playing football/basketball/tennis" -> "playing football")
+    if "/" in txt:
+        txt = txt.split("/")[0].strip()
+    return txt
+
+
+def _split_vocab_top_level(entry: str) -> List[str]:
+    """Split a vocabulary entry on commas ONLY outside parentheses."""
+    parts: List[str] = []
+    buf: List[str] = []
+    depth = 0
+    for ch in str(entry):
+        if ch == "(":
+            depth += 1
+            buf.append(ch)
+        elif ch == ")":
+            depth = max(0, depth - 1)
+            buf.append(ch)
+        elif ch == "," and depth == 0:
+            parts.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    if buf:
+        parts.append("".join(buf))
+    return parts
+
+
 def _extract_vocab_items(sec: Dict[str, Any], clean_topic: str) -> List[str]:
-    """Flatten comma-separated vocabulary lists into individual target lexical items."""
-    items: List[str] = []
-    for entry in sec.get("key_vocabulary", []):
-        for part in str(entry).split(","):
-            cleaned = part.strip()
-            if cleaned and cleaned not in items:
-                items.append(cleaned)
+    """Return clean, natural, single-concept flashcard items for the section."""
+    sec_id = str(sec.get("id", ""))
+    pack = SECTION_CONTENT_PACKS.get(sec_id)
+    items: List[str] = list(pack["cards"]) if pack and pack.get("cards") else []
+    if not items:
+        for entry in sec.get("key_vocabulary", []):
+            for part in _split_vocab_top_level(str(entry)):
+                cleaned = _clean_vocab_token(part)
+                if cleaned and cleaned not in items:
+                    items.append(cleaned)
     # Prioritize vocabulary items explicitly mentioned in a custom teacher topic,
     # without ever inserting a category title like "School Subjects" as a flashcard item.
     if clean_topic and items:
@@ -2457,42 +2905,134 @@ def _extract_vocab_items(sec: Dict[str, Any], clean_topic: str) -> List[str]:
     return items[:8] or [clean_topic or "target vocabulary"]
 
 
+def _format_communicative_objectives(objectives: List[str]) -> str:
+    """Join section communicative objectives cleanly with zero '.; ' punctuation glitches."""
+    parts: List[str] = []
+    for raw in objectives:
+        cleaned = str(raw or "").strip().rstrip(".;")
+        if not cleaned:
+            continue
+        if parts and len(cleaned) > 1 and not cleaned.startswith("I "):
+            cleaned = cleaned[0].lower() + cleaned[1:]
+        parts.append(cleaned)
+    return "; ".join(parts)
+
+
+def _build_session_objective(
+    grade: str,
+    bp: Dict[str, Any],
+    sec: Dict[str, Any],
+    clean_topic: str,
+) -> str:
+    """Build a clean, skill-tailored Didactic Guide objective for any of the 18 session types."""
+    comm = _format_communicative_objectives(sec.get("communicative_objectives", []))
+    comm_lc = (comm[0].lower() + comm[1:]) if comm and not comm.startswith("I ") else comm
+    r_words = int(sec.get("reading_word_target", 30) or 30)
+    w_words = int(sec.get("writing_word_target", 10) or 10)
+    bp_id = bp["id"]
+
+    if bp_id.endswith("listen-repeat"):
+        body = f"listen to, identify, and orally repeat key words and short exchanges to {comm_lc} in the context of {clean_topic}."
+    elif bp_id in ("3ps-read-discover", "4ps-read-discover"):
+        body = f"decode target sounds, read a short ~{r_words}-word text, and match meaning to {comm_lc} in the context of {clean_topic}."
+    elif bp_id == "4ps-read-enjoy":
+        body = f"read, match, and reinforce vocabulary through structured reading games to {comm_lc} in the context of {clean_topic}."
+    elif bp_id == "3ps-read-write":
+        body = f"read and write target print letters, words, and a short sentence neatly on lined slates and copybooks to {comm_lc} in the context of {clean_topic}."
+    elif bp_id == "4ps-read-write":
+        body = f"read a short text and complete a topic-related form in connected/joined (cursive) handwriting to {comm_lc} in the context of {clean_topic}."
+    elif bp_id.endswith("play-roles"):
+        body = f"act out a short communicative dialogue with natural intonation and gestures to {comm_lc} in the context of {clean_topic}."
+    elif bp_id == "5ps-get-ready":
+        body = f"complete initial diagnostic listening, reading, and form-to-message portfolio tasks to {comm_lc} in the context of {clean_topic}."
+    elif bp_id == "5ps-listen-interact":
+        body = f"listen to a short dialogue for overall idea and interact orally to {comm_lc} in the context of {clean_topic}."
+    elif bp_id == "5ps-listen-discover":
+        body = f"listen to a familiar dialogue, notice target language chunks implicitly, and practice them orally to {comm_lc} in the context of {clean_topic}."
+    elif bp_id == "5ps-read-understand":
+        body = f"read a ~{r_words}-word text for overall idea and specific details to {comm_lc} in the context of {clean_topic}."
+    elif bp_id == "5ps-read-discover":
+        body = f"read a familiar text, notice target language patterns implicitly, and complete guided practice tasks to {comm_lc} in the context of {clean_topic}."
+    elif bp_id == "5ps-learn-enjoy":
+        body = f"reinforce British-English spelling, pronunciation, and target chunks through graded classroom games to {comm_lc} in the context of {clean_topic}."
+    elif bp_id == "5ps-learn-to-write":
+        body = f"work cooperatively to transform form notes into a short ~{w_words}-word message to {comm_lc} in the context of {clean_topic}."
+    elif bp_id == "5ps-write":
+        body = f"individually draft, proofread, and edit a short ~{w_words}-word message from form notes to {comm_lc} in the context of {clean_topic}."
+    elif bp_id == "5ps-check-progress":
+        body = f"demonstrate sequence progress across portfolio listening, reading, and ~{w_words}-word writing tasks to {comm_lc} in the context of {clean_topic}."
+    else:
+        body = f"{comm_lc} in the context of {clean_topic}."
+
+    return ensure_objective_formula(body, f"identify and use key language related to {clean_topic}.")
+
+
+def _scramble_word(word: str) -> str:
+    """Deterministically scramble a single word or short phrase for classroom Word Jumble games."""
+    tokens = str(word or "").strip().split()
+    scrambled_tokens: List[str] = []
+    for tok in tokens:
+        if len(tok) <= 2:
+            scrambled_tokens.append(tok)
+        elif len(tok) == 3:
+            scrambled_tokens.append(tok[1] + tok[2] + tok[0])
+        else:
+            mid = tok[1:-1][::-1]
+            candidate = tok[0] + mid + tok[-1]
+            if candidate == tok:
+                candidate = tok[-1] + tok[1:-1] + tok[0]
+            scrambled_tokens.append(candidate)
+    return " ".join(scrambled_tokens)
+
+
+def _scramble_sentence(sentence: str) -> str:
+    """Deterministically turn a short sentence into a slash-separated classroom word anagram."""
+    raw = str(sentence or "").strip()
+    punct = ""
+    if raw and raw[-1] in ".!?":
+        punct = raw[-1]
+        raw = raw[:-1].strip()
+    words = raw.split()
+    if len(words) <= 2:
+        pieces = list(reversed(words))
+    else:
+        pieces = [words[-1], words[0]] + words[2:-1] + [words[1]]
+    if punct:
+        pieces.append(punct)
+    return " / ".join(pieces)
+
+
 def _build_listening_script(
     grade: str,
     sec: Dict[str, Any],
     clean_topic: str,
     items: List[str],
 ) -> str:
+    pack = SECTION_CONTENT_PACKS.get(str(sec.get("id", "")))
+    if pack and pack.get("dialogue"):
+        return pack["dialogue"]
     w1 = items[0]
     w2 = items[1] if len(items) > 1 else items[0]
     w3 = items[2] if len(items) > 2 else w1
     if grade == "3PS":
-        vocab_low = {str(v).lower() for v in sec.get("key_vocabulary", [])}
-        if "sunday" in vocab_low or "monday" in vocab_low:
-            return (
-                f'Amine: "Hello, Lina! When do we have {w1}?" | '
-                f'Lina: "On Sunday! And we have {w2} on Monday." | '
-                f'Amine: "Great! When do we have {w3}?" | '
-                f'Lina: "On Tuesday! I like {w1}, {w2}, and {w3}!"'
-            )
         return (
             f'Amine: "Hello, Lina! Look at my pictures!" | '
-            f'Lina: "Hi, Amine! Is this {w1}?" | '
-            f'Amine: "Yes, it is {w1}! And look here: {w2} and {w3}." | '
-            f'Lina: "Nice! Let\'s say {w1}, {w2}, and {w3}!"'
+            f'Lina: "Hi, Amine! What is this?" | '
+            f'Amine: "Look here: {w1} and {w2}." | '
+            f'Lina: "Nice! And here is {w3}!"'
         )
     if grade == "4PS":
         return (
-            f'Meriem: "Hello, Yacine! Welcome! Tell me about {clean_topic}." | '
-            f'Yacine: "Look! Here we have {w1} and {w2}." | '
-            f'Meriem: "Nice! Where is {w3}?" | '
-            f'Yacine: "It is right here next to {w1}!"'
+            f'Meriem: "Hello, Yacine! Tell me about {clean_topic}." | '
+            f'Yacine: "Look! We have {w1} and {w2}." | '
+            f'Meriem: "Nice! What about {w3}?" | '
+            f'Yacine: "I really like {w3}!"'
         )
     return (
         f'Amine: "Hi, Meriem! Today we are talking about {clean_topic}." | '
         f'Meriem: "Really? I know {w1} and {w2}!" | '
-        f'Amine: "What about {w3}? Do you like it?" | '
-        f'Meriem: "Yes, I do! It is very interesting."'
+        f'Amine: "What about {w3}?" | '
+        f'Meriem: "Yes, I know {w3} too!"'
     )
 
 
@@ -2502,24 +3042,27 @@ def _build_reading_passage(
     clean_topic: str,
     items: List[str],
 ) -> str:
+    pack = SECTION_CONTENT_PACKS.get(str(sec.get("id", "")))
+    if pack and pack.get("reading"):
+        return pack["reading"]
     w1 = items[0]
     w2 = items[1] if len(items) > 1 else items[0]
     w3 = items[2] if len(items) > 2 else w2
     w4 = items[3] if len(items) > 3 else w1
     if grade == "3PS":
         return (
-            f"Hello! I am Amine. This is {clean_topic}. "
-            f"I see {w1} and {w2}. Look at {w3}. I like {w1}!"
+            f"Hello! I am Amine. Today we talk about {clean_topic}. "
+            f"Look at {w1}, {w2}, and {w3}. I like learning new words!"
         )
     if grade == "4PS":
         return (
             f"Hello! My name is Lina. I live in Algeria. Today our class talks about {clean_topic}. "
-            f"We see {w1}, {w2}, and {w3}. My friend Amine likes {w4} very much."
+            f"We learn {w1}, {w2}, and {w3}. My friend Amine likes {w4} very much."
         )
     target_words = int(sec.get("reading_word_target", 30) or 30)
     base = (
-        f"Hello! I am Yacine from Blida. Today I am sharing notes about {clean_topic}. "
-        f"Look at {w1}, {w2}, and {w3}. My friend Lina enjoys {w4} at the weekend."
+        f"Hello! I am Yacine from Blida. Today I share notes about {clean_topic}. "
+        f"Look at {w1}, {w2}, and {w3}. My friend Lina talks about {w4}."
     )
     if target_words >= 35:
         base += f" Together we ask and answer questions about {clean_topic} every day."
@@ -2537,27 +3080,58 @@ def _build_rich_stage_procedure(
 ) -> str:
     """
     Generate detailed, classroom-ready, multi-activity procedure text for every stage,
-    with particular depth in 'Install Resources' stages (numbered activities, scripts,
-    texts, forms, drills, answer keys, and T:/Ls: micro-interactions).
+    aligned to each section's curated content pack and official Didactic Guide activity budgets
+    (numbered activities, scripts, texts, forms, drills, answer keys, and T:/Ls: micro-interactions).
     """
     stage_name = stage_spec["stage"]
     stage_lower = stage_name.lower()
     bp_id = bp["id"]
+    sec_id = str(sec.get("id", ""))
+    pack = SECTION_CONTENT_PACKS.get(sec_id, {})
     items = _extract_vocab_items(sec, clean_topic)
     w1 = items[0]
     w2 = items[1] if len(items) > 1 else w1
     w3 = items[2] if len(items) > 2 else w2
     w4 = items[3] if len(items) > 3 else w1
     vocab_preview = ", ".join(items[:6])
-    grammar_preview = scrub_learner_meta_terms("; ".join(sec.get("implicit_grammar", [])))
     is_oral_only = bp_id.endswith("listen-repeat") or bp_id.endswith("play-roles")
+    is_reading_only_3ps = bp_id == "3ps-read-discover"
+    raw_phonics = sec.get("phonics_target", "target sounds")
     phonics_target = (
-        _oral_phonics_only(sec.get("phonics_target", ""))
-        if is_oral_only
-        else sec.get("phonics_target", "target sounds")
+        _oral_phonics_only(raw_phonics)
+        if (is_oral_only or is_reading_only_3ps)
+        else raw_phonics
     )
     script = _build_listening_script(grade, sec, clean_topic, items)
     passage = _build_reading_passage(grade, sec, clean_topic, items)
+    chunks: List[str] = list(pack.get("chunks") or [f"Look at {w1}.", f"I like {w2}.", f"Here is {w3}."])
+    c1 = chunks[0]
+    c2 = chunks[1] if len(chunks) > 1 else c1
+    c3 = chunks[2] if len(chunks) > 2 else c2
+    drills: List[str] = list(
+        pack.get("drills")
+        or [
+            f'Card 1 ({w1}): T: "What is this?" -> Ls: "{c1}"',
+            f'Card 2 ({w2}): T: "Look at this picture!" -> Ls: "{c2}"',
+            f'Card 3 ({w3}): T: "Tell me about it!" -> Ls: "{c3}"',
+        ]
+    )
+    drill_lines = "\n".join(drills)
+    chant = pack.get("chant") or (
+        f'"Hello, hello! Come and see! / Look at {w1} and {w2} with me! / '
+        f'Clap for {w3}, point to {w4}, / Learning English — let\'s say more!"'
+    )
+    form1 = pack.get("form1") or f"[ Name: Amine | Topic: {clean_topic} | Key Item: {w1} | Detail: {w2} ]"
+    form2 = pack.get("form2") or f"[ Name: Lina | Topic: {clean_topic} | Key Item: {w3} | Detail: {w4} ]"
+    form3 = pack.get("form3") or f"[ Name: Yacine | Topic: {clean_topic} | Key Item: {w1} | Detail: {w3} ]"
+    model_message = pack.get("model_message") or f"Hello! I am Amine. {c1} {c2}"
+    tf_items = pack.get("tf_items") or (
+        f"1) The speakers talk about {clean_topic}. (T/F)  2) They mention {w1}. (T/F)  3) They forget {w2}. (T/F)"
+    )
+    tf_key = pack.get("tf_key") or "1) True  2) True  3) False"
+    detail_key = pack.get("detail_key") or f"Key items: {w1}, {w2}, {w3}"
+    r_words = int(sec.get("reading_word_target", 30) or 30)
+    w_words = int(sec.get("writing_word_target", 10) or 10)
 
     # 1. EXIT TICKET / FINAL FEEDBACK (5 mn -> 1 concise formative activity)
     if "exit ticket" in stage_lower:
@@ -2569,23 +3143,30 @@ def _build_rich_stage_procedure(
 
     # 2. WARMER STAGES (Stage 1 of most sessions)
     if "i sing and have fun" in stage_lower:
-        vocab_low = {str(v).lower() for v in sec.get("key_vocabulary", [])}
-        if "sunday" in vocab_low or "monday" in vocab_low:
-            chant = (
-                f'"Sunday, Monday, Tuesday, Wednesday, / Thursday, Friday, Saturday! / '
-                f'{w1}, {w2}, {w3}, and {w4}, / School is fun! Hip, hip, hooray!"'
-            )
-        else:
-            chant = (
-                f'"Hello, hello! Come and see! / Look at {w1} and {w2} with me! / '
-                f'Clap for {w3}, point to {w4}, / Learning English — let\'s say more!"'
-            )
         return (
             f"Activity 1 (Visual Flashcard Hook — NO written words): Greet pupils ('Good morning, class!') and pin picture flashcards ({vocab_preview}) on the board.\n"
             f"Activity 2 (Active Song Listening & TPR): Sing/play the rhythm chant twice while pointing to each picture card and clapping:\n"
             f"Song / Chant: {chant}\n"
             f"Activity 3 (Whole-Class Sing-Along & Mimes): Pupils stand, clap the beat, mime {w1}/{w2}/{w3}, and sing the chorus together.\n"
             f'T: "Stand up, clap on {w1} and {w2}, and sing with me!" | Ls: Sing aloud with gestures and earn 1 Gold Star per team.'
+        )
+    if bp_id == "3ps-read-write" and stage_lower.startswith("stage 1"):
+        return (
+            f"Activity 1 (Finger Gym & Air Stroke Rhythm): Lead 1-minute finger stretches, then trace rhythmic vertical lines, horizontal lines, and circles in the air to a slow clap rhythm.\n"
+            f'T: "Fingers up! Trace down-down, round-and-round with me: one, two, three!" | Ls: Trace large strokes in the air and on desks.\n'
+            f"Activity 2 (Slate Pattern Warm-up & Vocab Recall): Learners draw 1 row of rhythmic strokes on lined slates and name 3 topic flashcards ({w1}, {w2}, {w3}) to earn Team Points."
+        )
+    if bp_id == "4ps-read-write" and stage_lower.startswith("stage 1"):
+        return (
+            f"Activity 1 (Posture, Grip & Paper-Tilt Check): Model upright sitting, relaxed tripod pencil grip, and slightly tilted copybook/slate positioning.\n"
+            f'T: "Back straight, hold your marker gently, and tilt your slate! Show me ready hands!" | Ls: Adjust posture and grip.\n'
+            f"Activity 2 (Pre-Cursive Wave & Loop Warm-up): Learners trace continuous connected loops (uuuu / llll) smoothly across their slates to warm up cursive joins and earn Gold Stars."
+        )
+    if bp_id == "5ps-get-ready" and stage_lower.startswith("stage 1"):
+        return (
+            f"Activity 1 (Sequence Roadmap & Portfolio Check — 5 mn): Display 4 topic visuals ({w1}, {w2}, {w3}, {w4}), share the sequence goals clearly, and have learners open their personal portfolios.\n"
+            f'T: "Look at these pictures for {clean_topic}! Today we check what you already know — no marks, just do your best and file your sheet!"\n'
+            f'Ls: Name familiar pictures aloud, take out their portfolio sheets, and earn Team Points for motivation.'
         )
     if "(warmer)" in stage_lower or stage_lower.startswith("stage 1: warm-up"):
         stage_mins = int(stage_spec.get("minutes", 10) or 10)
@@ -2602,7 +3183,7 @@ def _build_rich_stage_procedure(
             f"Activity 2 (Star Hook): Award Team Points on the right board to activate prior knowledge for '{clean_topic}'."
         )
 
-    # 3. 3PS & 4PS SESSION 1 — I LISTEN & REPEAT
+    # 3. 3PS & 4PS SESSION 1 — I LISTEN & REPEAT (STRICTLY ORAL)
     if "listen-repeat" in bp_id:
         if "stage 2" in stage_lower:
             return (
@@ -2613,19 +3194,6 @@ def _build_rich_stage_procedure(
                 f'T: "Point to {w1}! Is this {w2}? Show me {w3}!" | Ls: Point to flashcards, mime, and reply orally ("Yes!" / "No!").'
             )
         if "stage 3" in stage_lower:
-            vocab_low = {str(v).lower() for v in sec.get("key_vocabulary", [])}
-            if "sunday" in vocab_low or "monday" in vocab_low:
-                drill_lines = (
-                    f'Card 1 ({w1} + Sunday): T: "When do we have {w1}?" -> Ls: "On Sunday!"\n'
-                    f'Card 2 ({w2} + Monday): T: "When do we have {w2}?" -> Ls: "On Monday!"\n'
-                    f'Card 3 ({w3} + Tuesday): T: "When do we have {w3}?" -> Ls: "On Tuesday!"'
-                )
-            else:
-                drill_lines = (
-                    f'Card 1 ({w1}): T: "What is this?" -> Ls: "It is {w1}!"\n'
-                    f'Card 2 ({w2}): T: "Is this {w2}?" -> Ls: "Yes, it is {w2}!"\n'
-                    f'Card 3 ({w3}): T: "Show me {w3}!" -> Ls: "Here is {w3}!"'
-                )
             return (
                 f"Activity 1 (Choral -> Group -> Pair Flashcard Drilling): Hold up picture pairs and drill target chunks with puppets (Team A asks, Team B answers, then swap):\n"
                 f"{drill_lines}\n"
@@ -2639,31 +3207,39 @@ def _build_rich_stage_procedure(
             return (
                 f"Activity 1 (Left-to-Right Finger Tracking & Phonics): Display word cards ({w1}, {w2}, {w3}) and track left-to-right "
                 f"focusing strictly on letter sounds ({phonics_target}), NOT letter names and NO sight words.\n"
-                f"Activity 2 (Segmentation & Blending Drill): Model breaking target words sound-by-sound on board, then blend aloud with pupils.\n"
-                f"Activity 3 (Short Text Discovery — ~{sec['reading_word_target']} words): Guide decoding of the reading card:\n"
+                f"Activity 2 (Segmentation & Blending Drill): Model breaking target words sound-by-sound on board ({w1}, {w2}, {w3}), then blend aloud with pupils.\n"
+                f"Activity 3 (Short Text Discovery — ~{r_words} words): Guide decoding of the reading card:\n"
                 f'Reading Text: "{passage}"\n'
                 f'T: "Put your finger under the first word. Sound it out together!" | Ls: Track and decode in pairs.'
             )
         if "stage 3" in stage_lower:
             return (
-                f"Activity 1 (VAKT Meaning Confirmation): Match decoded words ({w1}, {w2}, {w3}) to pictures and actions without translation.\n"
-                f"Activity 2 (3-Sound Word & Sentence Strip Game): Each pair receives 4 word/phrase strips and 4 pictures to match in 4 minutes.\n"
-                f"Activity 3 (Peer Reading Check): Pairs read 2 matched strips aloud to earn Explorer Badges and Team Points."
+                f"Activity 1 (VAKT Meaning Confirmation): Match decoded words ({w1}, {w2}, {w3}, {w4}) to pictures and actions without translation.\n"
+                f"Activity 2 (Word & Sentence Strip Matching): Pairs match 4 word/sentence strips to pictures in 4 minutes:\n"
+                f"Task 1: Match Strips A-D to Pictures 1-4: A) {w1}  B) {w2}  C) {c1}  D) {c2}\n"
+                f"Answer Key: A -> Picture 1 ({w1}) | B -> Picture 2 ({w2}) | C -> Picture 3 ({c1}) | D -> Picture 4 ({c2})\n"
+                f"Activity 3 (Peer Reading Check): Pairs read 2 matched strips aloud to earn Explorer Badges and Team Points.\n"
+                f'T: "Point to Strip C and read it aloud to your partner!" | Ls: Track left-to-right and read "{c1}" aloud.'
             )
 
     # 5. 4PS SESSION 3 — I READ & ENJOY (STRUCTURED GAMES)
     if bp_id == "4ps-read-enjoy":
+        j1, j2, j3, j4 = _scramble_word(w1), _scramble_word(w2), _scramble_word(w3), _scramble_word(w4)
         if "stage 2" in stage_lower:
             return (
                 f"Activity 1 (Game Selection & Clear Rules): Introduce two inclusive reading games: 'Board Race' and 'Word Jumble Race'.\n"
                 f"Game Rules: Teams line up calmly; 1 runner per turn reads a cue card, races to circle/build the word, and passes the marker.\n"
-                f"Activity 2 (Volunteer Demonstration): Run 1 slow practice round with 2 pupils so every learner understands turn-taking and safety."
+                f"Activity 2 (Volunteer Demonstration): Run 1 slow practice round with 2 pupils so every learner understands turn-taking and safety.\n"
+                f'T: "Watch Amine and Lina! Read the card first, walk fast — no running — circle the word, and pass the marker! Ready?" | Ls: "Yes, teacher!"'
             )
         if "stage 3" in stage_lower:
             return (
-                f"Activity 1 (Game 1 — Board Race Reading): Teacher calls out clues for {w1}, {w2}, {w3}, {w4}; runners find and read the matching board card aloud.\n"
-                f"Activity 2 (Game 2 — Word Jumble Race): Teams unscramble 4 jumbled topic words/chunks on desks (e.g., jumbled letters/word strips for '{clean_topic}').\n"
-                f"Activity 3 (Game 3 — Mini-Pictionary & Pronunciation Check): Volunteers draw {w1} or {w2} while teams read & pronounce the answer to win Gold Stars & Explorer Badges."
+                f"Activity 1 (Game 1 — Board Race Reading): Teacher calls out picture clues for {w1}, {w2}, {w3}, and {w4}; runners find and read the matching board card aloud.\n"
+                f"Activity 2 (Game 2 — Word Jumble Race): Teams unscramble 4 jumbled topic words on desks in 6 minutes:\n"
+                f"Jumbled Words: 1) {j1}   2) {j2}   3) {j3}   4) {j4}\n"
+                f"Answer Key: 1) {w1}   2) {w2}   3) {w3}   4) {w4}\n"
+                f"Activity 3 (Game 3 — Mini-Pictionary & Pronunciation Check): Volunteers draw {w1} or {w2} while teams read & pronounce the matching card to win Gold Stars & Explorer Badges.\n"
+                f'T: "Team A, read your unscrambled word aloud clearly!" | Ls: Read "{w1}" and "{w2}" aloud together.'
             )
 
     # 6. 3PS SESSION 3 — I READ & WRITE (PRINT ONLY)
@@ -2673,15 +3249,17 @@ def _build_rich_stage_procedure(
                 f"Activity 1 (Board Line Zones — Sky, Grass, Earth): Draw 4 handwriting lines on the center board and introduce "
                 f"PRINT/script letter formation ({phonics_target}) — lowercase first, then UPPERCASE (NO cursive).\n"
                 f"Activity 2 (Step-by-Step Stroke Modelling): Teacher traces large print letters slowly while counting strokes aloud.\n"
-                f"Activity 3 (Air & Desk Tracing): Ls trace the shapes in the air and on desks with fingers before touching markers."
+                f"Activity 3 (Air & Desk Tracing): Ls trace the shapes in the air and on desks with fingers before touching markers.\n"
+                f'T: "Start at the top line, go straight down to the grass line — one, two! Trace it in the air with me!" | Ls: Count strokes and trace in the air.'
             )
         if "stage 3" in stage_lower:
             return (
                 f"Activity 1 (Guided Slate Practice): Learners write target print letters and 3 short words ({w1}, {w2}, {w3}) on lined slates; "
                 f"teacher circulates checking sizing, spacing, and alignment.\n"
-                f"Activity 2 (Independent Copybook Print Task): Pupils trace and copy 2 target words and 1 short print sentence "
-                f"(e.g., 'It is {w1}.') checking capital letters and English '?' / '.' orientation (no free essay writing).\n"
-                f"Activity 3 (Neatness Showcase): Best-aligned slates earn Gold Stars and Stickers."
+                f"Activity 2 (Independent Copybook Print Task): Pupils trace and copy 2 target words ({w1}, {w2}) and 1 short print sentence "
+                f"('{c1}') checking capital letters and English '?' / '.' orientation (no free essay writing).\n"
+                f"Activity 3 (Neatness Showcase): Best-aligned slates earn Gold Stars and Stickers.\n"
+                f'T: "Hold up your slates! Check your capital letter and finger space between words!" | Ls: Show slates and self-check alignment.'
             )
 
     # 7. 4PS SESSION 4 — I READ & WRITE (FORM COMPLETION IN CURSIVE)
@@ -2690,46 +3268,81 @@ def _build_rich_stage_procedure(
             return (
                 f"Activity 1 (Session 2 Text Aloud Review): Re-display the Session 2 reading poster:\n"
                 f'Reading Text: "{passage}"\n'
-                f"Activity 2 (Word Bank Extraction): Learners read aloud in chunks and circle key words ({vocab_preview}) on the board for their form."
+                f"Activity 2 (Word Bank Extraction): Learners read aloud in chunks and circle key words ({vocab_preview}) on the board for their form.\n"
+                f'T: "Read line 2 together and circle the key words we need for our form!" | Ls: Read aloud and point to {w1}, {w2}, and {w3}.'
             )
         if "stage 3" in stage_lower:
             return (
                 f"Activity 1 (Topic Form Presentation): Display a large 'My {clean_topic} Card' model form on the center board:\n"
-                f"Model Form: [ Name: ________ | Topic/Item: ________ | Detail: ________ | Favourite: ________ ]\n"
+                f"Model Form: {form1}\n"
                 f"Word Bank: {vocab_preview}\n"
-                f'Activity 2 (Field Comprehension Check): T: "What do we write next to Name? Where do we put {w1}?" | Ls: Point and answer orally.'
+                f'Activity 2 (Field Comprehension Check): T: "Look at each box! What do we write in the first box? Where do we put {w1}?" | Ls: Point to each field and answer orally.'
             )
         if "stage 4" in stage_lower:
             return (
-                f"Activity 1 (Cursive Join Demo): Model connected/joined (cursive) strokes on board lines (tall, short, and descender alignment).\n"
+                f"Activity 1 (Cursive Join Demo): Model connected/joined (cursive) strokes for 3 Word Bank items ({w1}, {w2}, {w3}) on board lines (tall, short, and descender alignment).\n"
                 f"Activity 2 (Individual Form Completion in Cursive): Learners select words from the Word Bank to complete their own 4-field form "
                 f"in joined cursive handwriting (NOT free paragraph composition) while teacher monitors posture and joins.\n"
-                f"Activity 3 (Partner Alignment Check): Pairs compare spacing and neatness; award Handwriting Gold Stars."
+                f"Activity 3 (Partner Alignment Check): Pairs compare spacing and neatness; award Handwriting Gold Stars.\n"
+                f'T: "Keep your letters joined smoothly on the base line — check your partner\'s capital letters!" | Ls: Compare forms and give thumbs-up feedback.'
             )
 
-    # 8. 3PS & 4PS PLAY ROLES
+    # 8. 3PS & 4PS PLAY ROLES (STRICTLY ORAL)
     if "play-roles" in bp_id:
         if "stage 2" in stage_lower:
             return (
-                f"Activity 1 (Model Dialogue with Puppets/Props): Act out the 4-line communicative scene:\n"
+                f"Activity 1 (Model Dialogue with Puppets/Props — STRICTLY ORAL): Act out the 4-line communicative scene:\n"
                 f"Listening Script: {script}\n"
                 f"Activity 2 (Scaffolded Rehearsal): Pair learners as Speaker A & Speaker B using picture cue cards and props "
-                f"(focus on natural chunks and intonation, zero explicit grammar correction)."
+                f"(focus on natural chunks and intonation, zero explicit grammar correction).\n"
+                f'T: "Speaker A, hold your picture card and start with a smile! Speaker B, answer clearly!" | Ls: Rehearse in pairs and swap roles.'
             )
         if "stage 3" in stage_lower:
             return (
                 f"Activity 1 (Classroom Mini-Stage): 4–5 volunteer pairs perform the dialogue with props and gestures.\n"
-                f"Activity 2 (Active Audience Task): Listening pupils hold up thumbs-up cards when they hear {w1} or {w2}.\n"
-                f"Activity 3 (Reward Ceremony): Performers and attentive listeners earn Explorer Badges and Team Points."
+                f"Activity 2 (Active Audience Task): Listening pupils hold up thumbs-up cards whenever they hear {w1} or {w2}.\n"
+                f"Activity 3 (Reward Ceremony): Performers and attentive listeners earn Explorer Badges and Team Points.\n"
+                f'T: "Bravo, Amine and Lina! Audience, what words did you hear?" | Ls: Raise thumbs-up cards and say "{w1}" and "{w2}!"'
             )
 
-    # 9. 5PS — I LISTEN AND INTERACT
+    # 9. 5PS — I GET READY (INITIAL PORTFOLIO DIAGNOSTIC)
+    if bp_id == "5ps-get-ready":
+        if "stage 2" in stage_lower:
+            return (
+                f"Activity 1 (Initial Listening Script — 2 Clear Passes): Introduce the diagnostic listening sheet and read/play the dialogue twice clearly:\n"
+                f"Listening Script: {script}\n"
+                f"Activity 2 (Initial Listening Task — Overall Idea & Matching): Learners circle True/False on their portfolio sheets without grades:\n"
+                f"Task 1: Listen and circle True or False: {tf_items}\n"
+                f"Answer Key (Teacher Diagnostic Reference): {tf_key}\n"
+                f'T: "Listen carefully twice and circle T or F — do your best on your own!" | Ls: Listen and complete Task 1 on portfolio sheets.'
+            )
+        if "stage 3" in stage_lower:
+            return (
+                f"Activity 1 (Initial Silent & Aloud Reading — ~{r_words} words): Learners read the diagnostic text silently (2 mn), then 2 volunteers read aloud to check decoding:\n"
+                f'Reading Text: "{passage}"\n'
+                f"Activity 2 (Overall-Idea Check): Circle the best title on the portfolio sheet:\n"
+                f"Task 1: Choose the best title: A) My Classroom Rules   B) {clean_topic}   C) Colours & Numbers\n"
+                f"Activity 3 (Specific-Details Check): Learners extract 3 key details from the text:\n"
+                f"Task 2: Complete the table from the text [ Who? ____ | Key Details: ____ , ____ ]\n"
+                f"Answer Key (Teacher Diagnostic Reference): Title B | {detail_key}\n"
+                f'T: "Read silently first, then complete Tasks 1 and 2 on your portfolio sheet!" | Ls: Read and record initial answers.'
+            )
+        if "stage 4" in stage_lower:
+            return (
+                f"Activity 1 (Form-to-Message Prompt Check): Display the diagnostic form and clarify the boxes orally:\n"
+                f"Model Form: {form1}\n"
+                f"Activity 2 (Initial ~{w_words}-Word Message Drafting): Learners individually read the form and write a short initial ~{w_words}-word message on their portfolio sheet.\n"
+                f"Activity 3 (Portfolio Filing & Star Motivation): Learners sign, date, and file all 3 answer sheets safely in personal portfolios for comparison in 'I Check My Progress'; award Star Stickers for effort.\n"
+                f'T: "Place your dated sheets safely in your portfolio — at the end of the sequence you will see how much you improved!" | Ls: File sheets and collect Star Stickers.'
+            )
+
+    # 10. 5PS — I LISTEN AND INTERACT
     if bp_id == "5ps-listen-interact":
         if "stage 2" in stage_lower:
             return (
                 f"Activity 1 (Picture Walk & Think-Pair-Share): Display 3 visuals showing {w1}, {w2}, and {w3}; "
                 f"pupils think silently for 30 seconds, share their initial guess with a partner, then share with the class.\n"
-                f'T: "Look at the picture! Who do you see? What are they holding?" | Ls: Describe visuals and share initial guesses.'
+                f'T: "Look at the picture! Who do you see? What are they talking about?" | Ls: Describe visuals and share initial guesses.'
             )
         if "stage 3" in stage_lower:
             return (
@@ -2740,40 +3353,42 @@ def _build_rich_stage_procedure(
         if "stage 4" in stage_lower:
             return (
                 f"Activity 1 (Multi-Pass Listening & Single Overall-Idea Task — KS3 p. 32): Play/read the script twice more with clear mimes (multiple listenings mandatory) and run ONE unambiguous True/False task:\n"
-                f"Task 1: Listen and circle True or False: 1) Meriem knows {w1}. (T/F)  2) They dislike {clean_topic}. (T/F)  3) Amine asks about {w3}. (T/F)\n"
-                f"Answer Key: 1) True  2) False  3) True (encourage self-correction before confirming)."
+                f"Task 1: Listen and circle True or False: {tf_items}\n"
+                f"Answer Key: {tf_key} (encourage self-correction before confirming).\n"
+                f'T: "Listen one more time to verify item 2! Hold up True or False!" | Ls: Check answers and justify orally.'
             )
         if "stage 5" in stage_lower:
             return (
-                f"Activity 1 (Personalized Pair Info-Gap): Pupils ask their partner 2 real-life questions using '{grammar_preview}' and note answers.\n"
-                f'T: "Ask your partner about {w1} and {w2}! Listen carefully!" | Ls: Take turns interviewing in pairs.\n'
+                f"Activity 1 (Personalized Pair Info-Gap): Pupils ask their partner 2 real-life questions modelled on the dialogue ({drills[0].split('T: ')[-1].split(' ->')[0]}) and note answers.\n"
+                f'T: "Ask your partner about {w1} and {w2}! Listen carefully and take turns!" | Ls: Interview each other in pairs.\n'
                 f"Activity 2 (Mini-Report & Rewards): 3 pairs present their partner's answer to earn Team Points and Explorer Badges."
             )
 
-    # 10. 5PS — I LISTEN AND DISCOVER
+    # 11. 5PS — I LISTEN AND DISCOVER
     if bp_id == "5ps-listen-discover":
         if "stage 2" in stage_lower:
             return (
-                f"Activity 1 (Listening Script Recall): Re-read 2 key lines from:\n"
+                f"Activity 1 (Listening Script Recall): Re-read 2 key lines from the familiar dialogue:\n"
                 f"Listening Script: {script}\n"
-                f"Activity 2 (Oral Leading Questions — Implicit Discovery): Ask Who/What/Where questions so pupils notice word order "
-                f"and chunk patterns ({grammar_preview}) implicitly — NEVER use grammatical terminology."
+                f"Activity 2 (Oral Leading Questions — Implicit Discovery, ZERO grammar labels): Guide pupils to notice word order and natural chunks through oral Q&A:\n"
+                f'Question Cards: 1) Who is speaking? -> "Amine and Meriem." | 2) What key words do they use? -> "{w1} and {w2}." | 3) Listen to the chunk: "{c1}" — which word comes first?\n'
+                f'T: "Listen to my voice! Does it go up or down on the question? Repeat the chunk!" | Ls: Notice word order & intonation orally.'
             )
         if "stage 3" in stage_lower:
             return (
-                f"Activity 1 (Phase 1 Controlled — Finger Word Boundaries & Hand Intonation): Model 3 target chunks counting each word on fingers "
-                f"and sweeping hand up/down for question/statement intonation; class drills chorally and individually with immediate feedback.\n"
-                f"Activity 2 (Phase 2 Guided Substitution Drill): Hold up cue cards ({w1}, {w2}, {w3}); pairs substitute new words into the frame dialogue.\n"
-                f'T: "Card {w2}! Ask your partner!" | Ls: Pair exchange using correct rising/falling intonation.'
+                f"Activity 1 (Phase 1 Controlled — Finger Word Boundaries & Hand Intonation): Model 3 concrete target chunks counting each word on fingers and sweeping hand up/down for intonation:\n"
+                f'Card 1: "{c1}" | Card 2: "{c2}" | Card 3: "{c3}"\n'
+                f"Activity 2 (Phase 2 Guided Substitution Drill): Hold up picture cue cards ({w1}, {w2}, {w3}); pairs substitute new words into the frame exchange:\n"
+                f"{drill_lines}"
             )
         if "stage 4" in stage_lower:
             return (
-                f"Activity 1 (Personalized Real-Life Role-Play): Pairs invent a 3-turn exchange about their own lives using {clean_topic}.\n"
-                f'T: "Act out your own example with your partner!" | Ls: Perform short personalized exchanges.\n'
-                f"Activity 2 (Supportive Feedback & Stars): Teacher gives gentle immediate recasts and awards Gold Stars."
+                f"Activity 1 (Personalized Real-Life Role-Play): Pairs invent a 3-turn exchange about their own lives in the context of {clean_topic}.\n"
+                f'T: "Act out your own 3-turn exchange with your partner!" | Ls: Perform short personalized exchanges.\n'
+                f"Activity 2 (Supportive Feedback & Stars): Teacher gives gentle immediate recasts against fossilization and awards Gold Stars."
             )
 
-    # 11. 5PS — I READ AND UNDERSTAND
+    # 12. 5PS — I READ AND UNDERSTAND
     if bp_id == "5ps-read-understand":
         if "stage 2" in stage_lower:
             return (
@@ -2782,7 +3397,7 @@ def _build_rich_stage_procedure(
             )
         if "stage 3" in stage_lower:
             return (
-                f"Activity 1 (Silent Reading Verification & Cross-Check — 5 mn): Learners read the ~{sec['reading_word_target']}-word text silently for 2 minutes, then cross-check their guesses with the class:\n"
+                f"Activity 1 (Silent Reading Verification & Cross-Check — 5 mn): Learners read the ~{r_words}-word text silently for 2 minutes, then cross-check their guesses with the class:\n"
                 f'Reading Text: "{passage}"\n'
                 f'T: "Did your initial guess match the text?" | Ls: Confirm orally in pairs and whole class.'
             )
@@ -2790,68 +3405,92 @@ def _build_rich_stage_procedure(
             return (
                 f"Activity 1 (Phase 1 Decoding & Meaningful Chunking): Teacher reads '{passage}' aloud with natural phrasing; pupils follow silently, "
                 f"then 4 learners read aloud in meaningful chunks (focus on comprehension & phonics '{phonics_target}', NOT reading speed).\n"
-                f"Activity 2 (Phase 2 Overall-Idea Task — 1 Activity): Circle the best title: A) My School Bag  B) {clean_topic}  C) Winter Holidays.\n"
-                f"Activity 3 (Phase 2 Specific-Details Task — 1 Activity + Process Check): Complete the table [ Name: ____ | Items: ____ , ____ ].\n"
-                f'T: "How did you find {w1}? Show me the exact line!" | Answer Key: Title B; Name: Yacine/Lina; Items: {w1}, {w2}, {w3}.'
+                f"Activity 2 (Phase 2 Overall-Idea Task — 1 Activity): Circle the best title: A) My School Bag  B) {clean_topic}  C) Numbers 1–20.\n"
+                f"Activity 3 (Phase 2 Specific-Details Task — 1 Activity + Process Check): Complete the table [ Who/Where: ____ | Key Details: ____ , ____ ].\n"
+                f'T: "How did you find {w1}? Show me the exact line!" | Answer Key: Title B; {detail_key}.'
             )
         if "stage 5" in stage_lower:
             return (
-                f"Activity 1 (Real-Life Oral Connection): Pairs ask each other: 'Do you have/like {w1} or {w2}?' and share 1 sentence with their group.\n"
+                f"Activity 1 (Real-Life Oral Connection): Pairs ask each other 1 personalized question using the model drill ({drills[0].split('T: ')[-1].split(' ->')[0]}) and share 1 sentence with their group.\n"
                 f'T: "Tell your group about your partner!" | Ls: Share 1 real-life sentence aloud.\n'
                 f"Activity 2 (Cooperation Rewards): Award Explorer Badges and Stickers for clear chunked reading and teamwork."
             )
 
-    # 12. 5PS — I READ AND DISCOVER
+    # 13. 5PS — I READ AND DISCOVER
     if bp_id == "5ps-read-discover":
+        g1_sent = re.sub(re.escape(w1), "________", c1, count=1, flags=re.IGNORECASE)
+        if "________" not in g1_sent:
+            g1_sent = f"________ ({c1.split()[0]} ...)"
+            g1_ans = c1.split()[0]
+        else:
+            g1_ans = w1
+        g2_sent = re.sub(re.escape(w2), "________", c2, count=1, flags=re.IGNORECASE)
+        if "________" not in g2_sent:
+            last_word = c2.rstrip(".!?").split()[-1]
+            g2_sent = c2.replace(last_word, "________", 1)
+            g2_ans = last_word
+        else:
+            g2_ans = w2
+        anag1 = _scramble_sentence(c1)
+        anag2 = _scramble_sentence(c2)
+        word_bank_items = list(dict.fromkeys([g2_ans, w3, g1_ans, w4, w2]))[:4]
+        word_bank_str = ", ".join(word_bank_items)
         if "stage 2" in stage_lower:
             return (
                 f"Activity 1 (Reading Text Recall): Display the short text on the center board:\n"
                 f'Reading Text: "{passage}"\n'
-                f"Activity 2 (Question Cards — Implicit Discovery): Use 4 Question Cards to highlight word boundaries, capital letters, punctuation, and '{grammar_preview}' implicitly (zero grammar labels):\n"
-                f'Question Cards: 1) Who is in the text? -> "Yacine and Lina." | 2) What do they enjoy? -> "{w1} and {w4}." | 3) Where/When? -> "At the weekend."\n'
-                f'T: "Look at Card 1 and Card 2! Which word comes first? How does the action word change?" | Ls: Point to board chunks and answer orally.'
+                f"Activity 2 (Question Cards — Implicit Discovery, ZERO grammar labels): Use Question Cards to highlight word boundaries, capital letters, punctuation, and natural chunks:\n"
+                f'Question Cards: 1) Who is in the text? -> Check the first sentence. | 2) What key words appear? -> "{w1}, {w2}, {w3}." | 3) Notice "{c1}" — where is the capital letter and full stop?\n'
+                f'T: "Look at Card 1 and Card 3! Which word comes first? Point to the full stop!" | Ls: Point to board chunks and answer orally.'
             )
         if "stage 3" in stage_lower:
             return (
                 f"Activity 1 (Phase 1 Controlled — Picture-Prompt Drilling): Show flashcards ({w1}, {w2}, {w3}); teams produce accurate full-sentence responses.\n"
-                f'T: "Look at the card! Say the full sentence together!" | Ls: "I like {w1}! My friend enjoys {w2}!"\n'
-                f"Activity 2 (Phase 2 Guided — Gap-Fill & Sentence Anagrams): Groups complete 2 gap-fill sentences and unscramble 2 word-card anagrams:\n"
-                f"Task 1 (Gap-Fill): 1) I like ________ ({w1}) on Saturday.   2) Lina enjoys ________ ({w2}) at the weekend.\n"
-                f"Task 2 (Anagrams): 1) I / {w1} / like / .   2) Look / {w2} / at / !\n"
-                f"Answer Key: Gap-Fill: 1) {w1}  2) {w2} | Anagrams: 1) I like {w1}.  2) Look at {w2}!"
+                f'T: "Look at the card! Say the full sentence together!" | Ls: "{c1} {c2}"\n'
+                f"Activity 2 (Phase 2 Guided — Gap-Fill & Sentence Anagrams): Groups complete 2 gap-fill sentences using the Word Bank and unscramble 2 sentence anagrams:\n"
+                f"Word Bank: {word_bank_str}\n"
+                f"Task 1 (Gap-Fill): 1) {g1_sent}   2) {g2_sent}\n"
+                f"Task 2 (Anagrams): 1) {anag1}   2) {anag2}\n"
+                f"Answer Key: Gap-Fill: 1) {g1_ans}  2) {g2_ans} | Anagrams: 1) {c1}  2) {c2}"
             )
         if "stage 4" in stage_lower:
             return (
                 f"Activity 1 (Info-Gap & Role-Play): Pairs complete missing details on two split cue cards using target questions:\n"
-                f"Model Form: Card A [ Yacine: {w1} (Saturday) | Lina: ________ ] <-> Card B [ Yacine: ________ | Lina: {w2} (Friday) ]\n"
-                f'T: "Ask your partner to fill in the missing card item!" | Ls: "What does Lina enjoy?" -> "She enjoys {w2} on Friday!"\n'
+                f"Model Form: Card A {form1} <-> Card B {form2}\n"
+                f'T: "Ask your partner to find the missing details on Card B!" | Ls: Exchange questions and answers in pairs.\n'
                 f"Activity 2 (Immediate Feedback Against Fossilization): Teacher circulates with gentle recasts and awards Team Points."
             )
 
-    # 13. 5PS — I LEARN AND ENJOY
+    # 14. 5PS — I LEARN AND ENJOY
     if bp_id == "5ps-learn-enjoy":
+        anag1 = _scramble_sentence(c1)
+        anag2 = _scramble_sentence(c2)
         return (
             f"Activity 1 (Easy — 'Snap! & Slap the Board' British Spelling): Teams race to slap correct British-English spelling cards ({w1}, {w2}, {w3}, {w4}).\n"
-            f"Activity 2 (Medium — 'Sentence Anagram Relay'): Groups reorder cut-up sentence strips matching '{grammar_preview}' in 6 minutes.\n"
-            f"Activity 3 (Challenge — 'Dictation Race & Phonics Hunt'): Teacher models pronunciation before learners write 3 dictated words/chunks on slates; "
-            f"award Gold Stars, Explorer Badges, and Team Points with immediate feedback."
+            f"Activity 2 (Medium — 'Sentence Anagram Relay'): Groups reorder 2 cut-up sentence strips in 6 minutes:\n"
+            f"Task 1 (Anagrams): 1) {anag1}   2) {anag2}\n"
+            f"Answer Key: 1) {c1}   2) {c2}\n"
+            f"Activity 3 (Challenge — 'Dictation Race & Phonics Hunt'): Teacher models pronunciation clearly before learners write 3 dictated items ({w1}, {w2}, {w3}) on slates; award Gold Stars & Explorer Badges.\n"
+            f'T: "Listen twice before writing on your slate: 1) {w1}, 2) {w2}, 3) {w3}! Show slates on three!" | Ls: Write neatly and hold up slates for immediate feedback.'
         )
 
-    # 14. 5PS — I LEARN TO WRITE (COOPERATIVE)
+    # 15. 5PS — I LEARN TO WRITE (COOPERATIVE)
     if bp_id == "5ps-learn-to-write":
         if "stage 2" in stage_lower:
             return (
-                f"Activity 1 (Model Form, Model Message & Goal Check — 5 mn): Display a completed sample form alongside its ~{sec['writing_word_target']}-word message and clarify how each note becomes a simple linked sentence:\n"
-                f"Model Form: [ Name: Amine | Topic: {clean_topic} | Key Item: {w1} | Preference: {w2} ]\n"
-                f'Model Message: "Hello! I am Amine. Today I talk about {clean_topic}. I like {w1} and {w2}."\n'
+                f"Activity 1 (Model Form, Model Message & Goal Check — 5 mn): Display a completed sample form alongside its ~{w_words}-word message and clarify how each note becomes a simple linked sentence:\n"
+                f"Model Form: {form1}\n"
+                f'Model Message: "{model_message}"\n'
                 f'T: "Look at how each box in the form turns into one clear sentence!" | Ls: Match each form note to its sentence.'
             )
         if "stage 3" in stage_lower:
             return (
-                f"Activity 1 (Phase 1 Modelling for Imitation): Display Form #2 ({w3}, {w4}); elicit each sentence orally with `T:` questions -> `Ls:` answers on board.\n"
-                f"Activity 2 (Phase 2 Small-Group Cooperative Drafting & Linking): Pairs run Q&A on Form #3, then groups of 4 draft 3–4 simple sentences "
-                f"(writing for reinforcement) and link them with capital letters and full stops while teacher gradually fades support.\n"
-                f"Activity 3 (Phase 3 Group Proofreading & Editing): Groups self-check capitalization, full stops, spelling, and word order."
+                f"Activity 1 (Phase 1 Modelling for Imitation): Display Form #2 on the board and elicit each sentence orally before writing it together:\n"
+                f"Form #2: {form2}\n"
+                f'T: "Look at box 1 of Form #2! How do we start our first sentence with a capital letter?" | Ls: Dictate each sentence to the teacher on the board.\n'
+                f"Activity 2 (Phase 2 Small-Group Cooperative Drafting & Linking): Pairs run Q&A on Form #3, then groups of 4 draft a ~{w_words}-word message (writing for reinforcement) with capital letters and full stops while teacher fades support:\n"
+                f"Form #3: {form3}\n"
+                f"Activity 3 (Phase 3 Group Proofreading & Editing): Groups self-check capitalization, full stops, British spelling, and word order before copying neatly."
             )
         if "stage 4" in stage_lower:
             return (
@@ -2860,40 +3499,71 @@ def _build_rich_stage_procedure(
                 f"Activity 2 (Aloud Showcase & Rewards): 3 groups read aloud and earn Gold Stars & Explorer Badges."
             )
 
-    # 15. 5PS — I WRITE (INDIVIDUAL)
+    # 16. 5PS — I WRITE (INDIVIDUAL)
     if bp_id == "5ps-write":
         if "stage 2" in stage_lower:
             return (
-                f"Activity 1 (Diagnostic Recall & Individual Form Prompt Check — 5 mn): Recall the 3 writing steps from 'I Learn to Write' and display the target form [ Name | {clean_topic} | {w1} | {w2} ] to verify every field orally.\n"
-                f'T: "What information goes in box 1? Don\'t forget capital letters!" | Ls: Identify each field aloud.'
+                f"Activity 1 (Diagnostic Recall & Individual Form Prompt Check — 5 mn): Recall the 3 writing steps from 'I Learn to Write' and verify every field of the target form orally:\n"
+                f"Model Form: {form1}\n"
+                f'T: "What information goes in box 1? Remember capital letters and full stops!" | Ls: Identify each field aloud.'
             )
         if "stage 3" in stage_lower:
             return (
-                f"Activity 1 (Individual Drafting): Each pupil transforms the form notes into a short ~{sec['writing_word_target']}-word message in their copybook "
-                f"while teacher monitors and collects 3 anonymous sample mistakes on sticky notes.\n"
-                f"Activity 2 (Silent Self-Proofreading): Learners check their own draft for capitals, full stops, and spelling.\n"
-                f"Activity 3 (Board Peer Assessment & Final Editing): Write the 3 anonymous board samples; class spots and fixes errors together, then pupils edit their final copy."
+                f"Activity 1 (Individual Drafting): Each pupil transforms the form notes into a short ~{w_words}-word message in their copybook while teacher monitors and collects 3 anonymous sample mistakes on sticky notes.\n"
+                f"Activity 2 (Silent Self-Proofreading): Learners re-read their own draft checking 4 points: capital letters, full stops, spelling of {w1}/{w2}, and word order.\n"
+                f"Activity 3 (Board Peer Assessment & Final Editing): Write 3 anonymous board samples; class spots and fixes errors together, then pupils edit their final copy:\n"
+                f'Board Samples: 1) "i am amine" (capital I & Name) | 2) missing full stop at end of sentence | 3) spelling check on "{w1}"\n'
+                f'Model Message: "{model_message}"\n'
+                f'T: "Spot the missing capital letter in Sample 1! Now check and polish your own message!" | Ls: Correct board samples orally and edit final copy.'
             )
         if "stage 4" in stage_lower:
             return (
                 f"Activity 1 (Aloud Presentation): 4 learners read their final edited message clearly.\n"
-                f'T: "Listen to your classmate! Show green or smiley cards if the message is clear!"\n'
+                f'T: "Listen to your classmate! Show green or smiley cards if the message is clear!" | Ls: Read aloud and listen respectfully.\n'
                 f"Activity 2 (Peer Appreciation): Peers raise smiley/thumbs-up/traffic cards and award Classroom Stickers."
             )
 
-    # 16. 5PS — I GET READY / I CHECK MY PROGRESS
-    if bp_id in ("5ps-get-ready", "5ps-check-progress"):
-        return (
-            f"Activity 1 (Structured Portfolio Task — '{stage_name}'): {stage_spec['procedure']}\n"
-            f"Sample Prompt Material ({clean_topic}): Script: {script} | Text: {passage}\n"
-            f"Activity 2 (Portfolio Storage & Grouping): Collect/file sheets in learners' personal portfolios for progress comparison "
-            f"(fast/average/slow group Pause diagnosis) and reward effort with Star Stickers."
-        )
+    # 17. 5PS — I CHECK MY PROGRESS (PORTFOLIO EVALUATION & PAUSE PREP)
+    if bp_id == "5ps-check-progress":
+        if "stage 1" in stage_lower:
+            return (
+                f"Activity 1 (Portfolio Retrieval & Listening Script — 2 Passes): Learners retrieve their 'I Get Ready' sheets from personal portfolios; teacher reads/plays the sequence evaluation dialogue twice:\n"
+                f"Listening Script: {script}\n"
+                f"Activity 2 (Listening Evaluation Task): Learners complete the listening check independently to measure progress:\n"
+                f"Task 1: Listen and circle True or False: {tf_items}\n"
+                f"Answer Key: {tf_key}\n"
+                f'T: "Listen calmly twice and circle T or F — show how much you have progressed!" | Ls: Complete Task 1 independently.'
+            )
+        if "stage 2" in stage_lower:
+            return (
+                f"Activity 1 (Reading Evaluation Text — ~{r_words} words): Learners read the evaluation text silently, then 3 volunteers read aloud for decoding check:\n"
+                f'Reading Text: "{passage}"\n'
+                f"Activity 2 (Overall-Idea & Detail-Finding Tasks): Learners complete both comprehension tasks independently:\n"
+                f"Task 1 (Overall Idea): Circle the best title: A) Classroom Objects  B) {clean_topic}  C) School Rules\n"
+                f"Task 2 (Details): Complete the summary [ Who/Where: ____ | Key Details: ____ , ____ ]\n"
+                f"Answer Key: Title B | {detail_key}\n"
+                f'T: "Read carefully and underline the exact words in the text that prove your answer!" | Ls: Complete Tasks 1 and 2.'
+            )
+        if "stage 3" in stage_lower:
+            return (
+                f"Activity 1 (Evaluation Form Prompt): Display the sequence evaluation form on the board and verify the 4 boxes briefly:\n"
+                f"Model Form: {form1}\n"
+                f"Activity 2 (Independent ~{w_words}-Word Message Production): Learners transform the form notes into a neat ~{w_words}-word message checking capitals, full stops, and spelling:\n"
+                f'Model Message: "{model_message}"\n'
+                f'T: "Write clear, linked sentences from the form — remember capital letters and full stops!" | Ls: Draft and self-check their short message.'
+            )
+        if "stage 4" in stage_lower:
+            return (
+                f"Activity 1 (Portfolio Comparison & Sample Collection): Teacher collects sheets, compares against 'I Get Ready' baselines, and sorts samples into 3 groups for the upcoming 2-hour Pause remediation:\n"
+                f"Pause Rubric: Fast (accurate decoding & full ~{w_words}-word message -> enrichment) | Average (minor spelling/punctuation -> guided practice) | Slow (word-order/decoding gaps -> targeted phonics & scaffolding).\n"
+                f"Activity 2 (Supportive Celebration): Celebrate every pupil's visible growth from 'I Get Ready' with Gold Stars and Stickers.\n"
+                f'T: "Look at how much better your work is compared to the start of the sequence — well done, everyone!" | Ls: File work in portfolios and show smiley confidence cards.'
+            )
 
     # Fallback enriched procedure for any unmatched stage
     return (
         f"Activity 1 (Guided Presentation — '{clean_topic}'): {stage_spec['procedure']}\n"
-        f"Target Lexis & Chunks: {vocab_preview} | {grammar_preview}\n"
+        f"Target Lexis & Chunks: {vocab_preview} | {c1}\n"
         f'T: "Let\'s practice together!" | Ls: Work in {stage_spec["interaction"]} using flashcards and slates to earn Team Points.'
     )
 
@@ -2919,12 +3589,14 @@ def build_system_prompt(
 
     constraints = PEDAGOGICAL_CONSTRAINTS["COMMON"] + PEDAGOGICAL_CONSTRAINTS[g]
     is_oral_only = bp["id"].endswith("listen-repeat") or bp["id"].endswith("play-roles")
-    session_phonics = _oral_phonics_only(sec["phonics_target"]) if is_oral_only else sec["phonics_target"]
-    comm_obj_str = "; ".join(sec["communicative_objectives"]).rstrip(".")
-    session_objective_line = ensure_objective_formula(
-        f"{comm_obj_str} in the context of {clean_topic}.",
-        f"identify and use key language related to {clean_topic}.",
+    is_reading_only_3ps = bp["id"] == "3ps-read-discover"
+    session_phonics = (
+        _oral_phonics_only(sec["phonics_target"])
+        if (is_oral_only or is_reading_only_3ps)
+        else sec["phonics_target"]
     )
+    session_objective_line = _build_session_objective(g, bp, sec, clean_topic)
+    clean_vocab_list = _extract_vocab_items(sec, clean_topic)
 
     stage_lines: List[str] = []
     for i, s in enumerate(bp["stages"]):
@@ -3039,7 +3711,7 @@ def build_system_prompt(
         f"- Session: {bp['title']} ({bp['guide_pages']})\n"
         f"- Session Objective (EVERY stage must build directly toward this): {session_objective_line}\n"
         f"- Teacher's Specific Lesson Topic / Focus: {clean_topic}\n"
-        f"- Target Vocabulary (use these concrete words in scripts, songs, drills & tasks): {', '.join(sec['key_vocabulary'])}\n"
+        f"- Target Vocabulary (use these concrete words in scripts, songs, drills & tasks): {', '.join(clean_vocab_list)}\n"
         f"- Target Language Chunks (teach implicitly — zero grammar labels): {scrub_learner_meta_terms('; '.join(sec['implicit_grammar']))}\n"
         f"- Session Phonics / Mechanics Focus: {session_phonics}\n"
         f"- Reading Word Target: ~{sec['reading_word_target']} words | Writing Target: {writing_target_desc}{oral_only_banner}\n\n"
@@ -3071,20 +3743,30 @@ def build_default_lesson_plan(
     target_comp = TARGET_COMPETENCIES[g].get(
         primary_domain, next(iter(TARGET_COMPETENCIES[g].values()))
     )
-    comm_obj = "; ".join(sec["communicative_objectives"]).rstrip(".")
-    vocab_str = ", ".join(sec["key_vocabulary"])
     grammar_str = scrub_learner_meta_terms("; ".join(sec["implicit_grammar"]))
     is_oral_only = bp["id"].endswith("listen-repeat") or bp["id"].endswith("play-roles")
-    is_session1_no_text = g in ("3PS", "4PS") and "listen-repeat" in bp["id"]
-    session_phonics = _oral_phonics_only(sec["phonics_target"]) if is_oral_only else sec["phonics_target"]
+    is_reading_only_3ps = bp["id"] == "3ps-read-discover"
+    session_phonics = (
+        _oral_phonics_only(sec["phonics_target"])
+        if (is_oral_only or is_reading_only_3ps)
+        else sec["phonics_target"]
+    )
+    session_objective_line = _build_session_objective(g, bp, sec, clean_topic)
 
     if is_oral_only:
         subsidiary_obj = (
             f"Recognize and pronounce target sounds ({session_phonics}) orally through songs, "
-            f"gestures, and games (strictly oral — no written text or handwriting)."
+            f"gestures, and games (strictly oral — listening, speaking, and phonics only)."
         )
         anticipated = "Shyness during individual oral repetition or confusing similar target sounds."
         plan_b = "Start with choral drilling, puppets, and gestures before inviting individual turns."
+    elif is_reading_only_3ps:
+        subsidiary_obj = (
+            f"Decode target letter sounds ({session_phonics}) left-to-right and match words "
+            f"to visuals without explicit grammar rules or handwriting tasks."
+        )
+        anticipated = "Confusing letter names with letter sounds or skipping left-to-right finger tracking."
+        plan_b = "Model sound-by-sound blending slowly with word cards and pair finger-tracking."
     elif g == "3PS":
         subsidiary_obj = (
             f"Practice target phonics ({session_phonics}) and print/script mechanics "
@@ -3168,10 +3850,7 @@ def build_default_lesson_plan(
             "session": f"{bp['title']} ({bp['occurrence']})",
             "domains": " / ".join(bp["domains"]),
             "target_competence": target_comp,
-            "session_objectives": ensure_objective_formula(
-                f"{comm_obj} in the context of {clean_topic}.",
-                f"identify and use key language related to {clean_topic}.",
-            ),
+            "session_objectives": session_objective_line,
             "subsidiary_objectives": subsidiary_obj,
             "phonics_focus": f"{session_phonics} | Implicit focus: {grammar_str}",
             "core_values": (
@@ -3205,23 +3884,23 @@ def build_default_lesson_plan(
         "whiteboard_layout": (
             {
                 "left_panel": (
-                    f"Visual Picture Flashcards ONLY (NO written text — KS1 p. 20):\n"
+                    f"Visual Picture Flashcards ONLY (NO written text — KS1 pp. 20-23):\n"
                     f"Seq {seq['number']}: {seq['title']} | {sec['title']}\n"
                     f"Picture Cards: {wb_lexis}"
                 ),
                 "center_panel": (
                     f"Session: {bp['short_title']} (STRICTLY ORAL)\n"
-                    "NO written words or letters on the board during Session 1!\n"
+                    "NO written words, letters, or reading text on the board!\n"
                     f"Oral Focus: {session_phonics}"
                 ),
                 "right_panel": (
                     "Classroom Reward Board:\n"
                     "- Team A: ★ ★ ★ (Explorer Badges)\n"
                     "- Team B: ★ ★ ★ (Team Points)\n"
-                    "[Oral participation & smiley cards — NO slates]"
+                    "[Oral participation, puppets & smiley cards — NO slates]"
                 ),
             }
-            if is_session1_no_text
+            if is_oral_only
             else {
                 "left_panel": (
                     f"Date: [Day, Date]\n"
@@ -3326,7 +4005,6 @@ def validate_and_normalize_lesson_plan(
     g = normalize_grade(grade)
     bp = get_session_blueprint(g, session_id)
     is_oral_only = bp["id"].endswith("listen-repeat") or bp["id"].endswith("play-roles")
-    is_session1_no_text = g in ("3PS", "4PS") and "listen-repeat" in bp["id"]
 
     result = copy.deepcopy(baseline)
     raw_header = raw_data.get("header") if isinstance(raw_data.get("header"), dict) else {}
@@ -3386,9 +4064,9 @@ def validate_and_normalize_lesson_plan(
             scrub_learner_meta_terms(raw_exit.strip())
         )
 
-    # Whiteboard layout — strictly pin no-text board for 3PS/4PS Session 1;
-    # otherwise reject echoed schema placeholders and keep concrete topic board.
-    if not is_session1_no_text:
+    # Whiteboard layout — strictly pin no-text visual board for oral-only 3PS/4PS sessions
+    # (listen-repeat & play-roles); otherwise reject echoed placeholders and keep concrete topic board.
+    if not is_oral_only:
         raw_wb = raw_data.get("whiteboard_layout")
         if isinstance(raw_wb, dict):
             for panel in ("left_panel", "center_panel", "right_panel"):

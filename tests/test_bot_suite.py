@@ -1574,3 +1574,89 @@ def test_json_repair_parses_unescaped_newlines_and_preserves_rich_ai_stages():
     assert "QUALITY CONTRAST EXAMPLE" in sys_p
     assert "Session Objective (EVERY stage must build directly toward this):" in usr_p
     assert "STRICTLY ORAL session" in usr_p
+
+
+def test_all_152_curriculum_combinations_meet_didactic_quality_standards():
+    """Verify every Year (3PS/4PS/5PS) x Sequence x Section x Session combination (152 total)."""
+    import re
+
+    forbidden_meta = ("skimming", "scanning", "gist", "prediction", "present simple", "sv agreement")
+    forbidden_money = ("prize money", "dollar", "dinar", "banknote", "crypto")
+    total_checked = 0
+
+    for grade_key, tree in didactic_rules.CURRICULUM_TREE.items():
+        grade = grade_key.upper()
+        expected_mins = 45 if grade == "5PS" else 60
+        blueprints = didactic_rules.SESSION_BLUEPRINTS[grade]
+
+        for seq in tree["sequences"]:
+            for sec in seq["sections"]:
+                for bp in blueprints:
+                    total_checked += 1
+                    sess_id = bp["id"]
+                    plan = didactic_rules.build_default_lesson_plan(
+                        grade, seq["id"], sec["id"], sess_id
+                    )
+                    hdr = plan["header"]
+                    stages = plan["stages"]
+                    wb = plan["whiteboard_layout"]
+
+                    # 1. Exact timing & clean session objective (no '.; ' glitch)
+                    assert sum(s["minutes"] for s in stages) == expected_mins
+                    assert hdr["session_objectives"].startswith(
+                        "By the end of the session, learners will be able to "
+                    )
+                    assert ".; " not in hdr["session_objectives"]
+
+                    # 2. Clean vocabulary extraction (no broken parentheses or raw slash bundles)
+                    vocab_items = didactic_rules._extract_vocab_items(sec, sec["title"])
+                    assert vocab_items
+                    for item in vocab_items:
+                        assert "(-" not in item, f"Broken paren vocab in {sec['id']}: {item}"
+                        assert "/" not in item, f"Slash-packed vocab in {sec['id']}: {item}"
+
+                    # 3. Session-specific didactic constraints
+                    is_oral_only = sess_id.endswith("listen-repeat") or sess_id.endswith("play-roles")
+                    if is_oral_only:
+                        assert "handwriting" not in hdr["subsidiary_objectives"].lower()
+                        assert "Print UPPERCASE" not in hdr["phonics_focus"]
+                        assert "Learner Slate Zone" not in wb["right_panel"]
+                        assert "NO written" in wb["center_panel"]
+                    if sess_id == "3ps-read-discover":
+                        assert "Print UPPERCASE" not in hdr["phonics_focus"]
+                        assert "print/script mechanics" not in hdr["subsidiary_objectives"].lower()
+
+                    # 4. Every stage matches Didactic Guide activity budget, has T:/Ls:, no meta/money/backticks
+                    assert len(stages) == len(bp["stages"])
+                    for st, bp_st in zip(stages, bp["stages"]):
+                        proc = st["procedure"]
+                        proc_low = proc.lower()
+                        min_a, max_a, _ = didactic_rules.get_didactic_stage_activity_spec(bp_st)
+                        acts = len(re.findall(r"(?m)^(?:[•\-]\s*)?Activity\s+\d+\b", proc))
+                        assert min_a <= acts <= max_a, (
+                            f"{grade}/{sec['id']}/{sess_id} {st['stage']}: {acts} acts, expected {min_a}-{max_a}"
+                        )
+                        assert ("t:" in proc_low and "ls:" in proc_low), (
+                            f"{grade}/{sec['id']}/{sess_id} {st['stage']} missing T:/Ls: dialogue"
+                        )
+                        assert "`T:`" not in proc and "`Ls:`" not in proc
+                        assert "Activity 1 (Guided Presentation" not in proc
+                        for bad in forbidden_meta:
+                            assert bad not in proc_low, f"Meta term '{bad}' in {sess_id}"
+                        for bad in forbidden_money:
+                            assert bad not in proc_low, f"Monetary term '{bad}' in {sess_id}"
+
+                    # 5. Distinct evaluation stages for 5PS I Get Ready & I Check My Progress
+                    if sess_id == "5ps-get-ready":
+                        assert "Listening Script:" in stages[1]["procedure"]
+                        assert "Reading Text:" not in stages[1]["procedure"]
+                        assert "Reading Text:" in stages[2]["procedure"]
+                        assert "Listening Script:" not in stages[2]["procedure"]
+                        assert "Model Form:" in stages[3]["procedure"]
+                    if sess_id == "5ps-check-progress":
+                        assert "Listening Script:" in stages[0]["procedure"]
+                        assert "Reading Text:" in stages[1]["procedure"]
+                        assert "Model Form:" in stages[2]["procedure"]
+                        assert "Pause Rubric:" in stages[3]["procedure"]
+
+    assert total_checked == 152
