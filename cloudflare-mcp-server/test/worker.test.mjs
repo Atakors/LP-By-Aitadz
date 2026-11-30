@@ -5,7 +5,7 @@ import worker from "../src/index.js";
 const TEST_ENV = {
   CF_ACCESS_CLIENT_ID: "cf-id-test.access",
   CF_ACCESS_CLIENT_SECRET: "cf-secret-test",
-  DEFAULT_AI_MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  DEFAULT_AI_MODEL: "@cf/google/gemma-4-26b-a4b-it",
   SERVICE_NAME: "aitadz-cloudflare-mcp-server",
 };
 
@@ -117,7 +117,7 @@ test("tools/call generate_lesson_plan invokes Workers AI, scrubs meta/monetary t
         aiCalls += 1;
         assert.equal(model, TEST_ENV.DEFAULT_AI_MODEL);
         assert.equal(input.messages.length, 2);
-        assert.equal(input.max_tokens, 4096);
+        assert.equal(input.max_tokens, 8192);
         return {
           response:
             "```json\n" +

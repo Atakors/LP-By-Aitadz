@@ -292,8 +292,8 @@ def test_docx_a4_geometry_brand_palette_and_sections(tmp_path: Path, grade, seq_
     assert abs(sec.left_margin.mm - 12.7) < 0.2
     assert abs(sec.right_margin.mm - 12.7) < 0.2
 
-    # Check tables exist: Banner, Metadata, Procedure, Gamification/Exit Ticket, Whiteboard, Self-Reflection
-    assert len(doc.tables) == 6
+    # Check tables exist: Banner, Metadata, Procedure, Formative Assessment, Self-Reflection (5 official sections)
+    assert len(doc.tables) == 5
 
     expected_minutes = 60 if grade in ("3PS", "4PS") else 45
     assert f"{expected_minutes} MINUTES" in doc.tables[0].rows[1].cells[1].text
@@ -309,13 +309,18 @@ def test_docx_a4_geometry_brand_palette_and_sections(tmp_path: Path, grade, seq_
         "Competency / Materials",
     ]
 
-    wb_header_texts = [c.text.strip() for c in doc.tables[4].rows[0].cells]
-    assert len(wb_header_texts) == 3
-    assert "LEFT BOARD" in wb_header_texts[0]
-    assert "CENTER BOARD" in wb_header_texts[1]
-    assert "RIGHT BOARD" in wb_header_texts[2]
+    # No non-Guide Gamification or Whiteboard Layout Box in official DOCX
+    full_docx_text = "\n".join(p.text for p in doc.paragraphs) + "\n" + "\n".join(
+        c.text for t in doc.tables for r in t.rows for c in r.cells
+    )
+    assert "Visual Whiteboard Layout Box" not in full_docx_text
+    assert "Explorer Badges" not in full_docx_text
+    assert "AITADZ Non-Monetary Classroom Star" not in full_docx_text
+    assert "Teaching Materials (VAKT)" not in full_docx_text
 
-    sr_header_texts = [c.text.strip() for c in doc.tables[5].rows[0].cells]
+    assert "Formative Check" in doc.tables[3].rows[0].cells[0].text
+
+    sr_header_texts = [c.text.strip() for c in doc.tables[4].rows[0].cells]
     assert sr_header_texts == ["What worked", "What hindered", "Action plan"]
 
     # Footer verification
@@ -747,7 +752,7 @@ def test_install_resources_stages_have_detailed_activities(tmp_path: Path):
         out_path = tmp_path / f"{grade}_{ses_id}.docx"
         saved = docx_builder.build_lesson_plan_docx(plan, output_path=str(out_path))
         doc = Document(saved)
-        assert len(doc.tables) == 6
+        assert len(doc.tables) == 5
         proc_cells = [row.cells[2].text for row in doc.tables[2].rows[1:-1]]
         assert any("Activity 1" in txt and "Activity 2" in txt for txt in proc_cells)
 
@@ -1242,7 +1247,7 @@ def test_docx_builder_strips_xml_control_chars_and_normalizer_accepts_list_proce
         out = tmp_path / f"ctrl_{tpl_id}.docx"
         saved = docx_builder.build_lesson_plan_docx(plan, output_path=str(out), template_id=tpl_id)
         doc = Document(saved)
-        assert len(doc.tables) == 6
+        assert len(doc.tables) == (5 if tpl_id == "classic" else 6)
 
 
 def test_normalizer_fixes_llm_5ps_read_discover_defects():
@@ -1344,7 +1349,7 @@ def test_normalizer_fixes_llm_5ps_read_discover_defects():
     assert hdr["class_profile"] == "5PS Primary Class"
     assert hdr["number_of_learners"] == "[To be completed by teacher]"
     assert hdr["domains"] == "Written Comprehension / Oral Production"
-    assert "National Identity" in hdr["core_values"]
+    assert "Citizenship & Openness to the World" in hdr["core_values"]
     assert "Intellectual" in hdr["cross_curricular_competencies"]
 
     # 2. Explicit grammar metalanguage is scrubbed everywhere
@@ -1510,13 +1515,18 @@ def test_normalizer_rejects_old_worker_stubs_and_enforces_3ps_session1_oral_only
     # 2. Concrete natural vocabulary & timetable dialogue (Arabic, English, maths, Sunday)
     assert "Arabic" in plan["stages"][1]["procedure"]
     assert "English" in plan["stages"][1]["procedure"]
-    assert "Echo Star Challenge" in plan["stages"][2]["procedure"]
+    assert "Echo Pronunciation Practice" in plan["stages"][2]["procedure"]
 
-    # 3. 3PS Session 1 strictly enforces ORAL ONLY (no Print UPPERCASE, no handwriting, no slates)
+    # 3. 3PS Session 1 strictly enforces ORAL ONLY & Guide fidelity (no Print UPPERCASE, no spelt 'u', no decoding/writing, no Star Quest)
     hdr = plan["header"]
     assert "Print UPPERCASE" not in hdr["subsidiary_objectives"]
     assert "Print UPPERCASE" not in hdr["phonics_focus"]
+    assert "spelt 'u'" not in hdr["phonics_focus"]
+    assert "decoding/writing" not in hdr["cross_curricular_competencies"].lower()
+    assert "readings/writings" not in hdr["cross_curricular_competencies"].lower()
+    assert hdr["core_values"].startswith("Citizenship & Openness to the World:")
     assert "handwriting mechanics" not in hdr["subsidiary_objectives"].lower()
+    assert "Explorer Badge" not in hdr["teaching_materials"]
     assert "NO written text" in hdr["teaching_materials"]
     assert "NO written text" in plan["stages"][1]["competency_materials"]
     assert "Print UPPERCASE" not in plan["whiteboard_layout"]["center_panel"]
@@ -1615,11 +1625,15 @@ def test_all_152_curriculum_combinations_meet_didactic_quality_standards():
                         assert "(-" not in item, f"Broken paren vocab in {sec['id']}: {item}"
                         assert "/" not in item, f"Slash-packed vocab in {sec['id']}: {item}"
 
-                    # 3. Session-specific didactic constraints
+                    # 3. Session-specific didactic constraints & strict Guide fidelity
                     is_oral_only = sess_id.endswith("listen-repeat") or sess_id.endswith("play-roles")
+                    assert "Explorer Badge" not in hdr["teaching_materials"]
+                    assert hdr["core_values"].startswith("Citizenship & Openness to the World:")
                     if is_oral_only:
                         assert "handwriting" not in hdr["subsidiary_objectives"].lower()
                         assert "Print UPPERCASE" not in hdr["phonics_focus"]
+                        assert "spelt '" not in hdr["phonics_focus"]
+                        assert "decoding/writing" not in hdr["cross_curricular_competencies"].lower()
                         assert "Learner Slate Zone" not in wb["right_panel"]
                         assert "NO written" in wb["center_panel"]
                     if sess_id == "3ps-read-discover":

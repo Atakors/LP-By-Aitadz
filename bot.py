@@ -394,6 +394,9 @@ def run_generation_pipeline(
             session_id=session_id,
             topic=topic,
         )
+        mcp_diag = getattr(mcp_client, "last_diagnostic", "")
+        if mcp_diag and not mcp_diag.startswith("ok ("):
+            _record_recent_error("mcp_fallback", RuntimeError(mcp_diag))
 
         meta = plan_data["meta"]
         bp = get_session_blueprint(grade, session_id)
@@ -522,10 +525,9 @@ def _welcome_text() -> str:
         "strictly aligned with the official Ministry / CNP Didactic Guides "
         "(<b>3PS, 4PS &amp; 5PS</b>).\n\n"
         "📄 Exports <b>print-ready A4 (.docx)</b> lesson plans featuring:\n"
-        "• Official Didactic Metadata &amp; Competences\n"
+        "• Official Didactic Metadata, Core Values &amp; Competences\n"
         "• Official Stage-by-Stage Procedure Table (60 mn 3PS/4PS • 45 mn 5PS)\n"
-        "• Non-Monetary Classroom Gamification (Stars &amp; Badges)\n"
-        "• 3-Panel Visual Whiteboard Layout &amp; Self-Reflection\n\n"
+        "• Formative Assessment &amp; Teacher Self-Reflection\n\n"
         "👇 <b>Step 1: Select your Grade Level to begin:</b>"
     )
 
@@ -580,8 +582,8 @@ def create_bot(
             f"🎨 <b>AITADZ A4 DOCX Template Selector</b>\n\n"
             f"Active Template: <b>{html.escape(tpl_meta['name'])}</b>\n\n"
             f"1️⃣ <b>AITADZ Classic Didactic</b>\n"
-            f"• Official Ministry/CNP header, 13-row metadata grid, 5-column procedure table, "
-            f"Non-Monetary Gamification box, 3-panel Visual Whiteboard &amp; 3-col Reflection.\n\n"
+            f"• Official Ministry/CNP header, metadata grid, 5-column procedure table, "
+            f"Formative Assessment box &amp; 3-col Teacher Self-Reflection.\n\n"
             f"2️⃣ <b>Executive Standard (4Cs &amp; VARK)</b>\n"
             f"• Dark-navy banner, 2×2 Session/Subsidiary Objectives &amp; Anticipated Problems/Solutions card, "
             f"4Cs Skills strip, Lesson Execution Stages (Presentation / Practice / Production + VARK) "

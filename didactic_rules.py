@@ -341,7 +341,7 @@ META_TERM_REPLACEMENTS: List[Tuple[str, str]] = [
     (r"\bsimple\s+present(?:\s+tense)?\b", "target action chunks"),
     (r"\bpresent\s+continuous(?:\s+tense)?\b", "ongoing action chunks (-ing)"),
     (r"\bpresent\s+progressive(?:\s+tense)?\b", "ongoing action chunks (-ing)"),
-    (r"\bprepositions?(?:\s+of\s+(?:place|location|time|movement))?\b", "location and time words (in, on, at)"),
+    (r"\bprepositions?(?:\s+of\s+(?:place|location|time|movement))?\b", "place/time words"),
     (r"\bpossessive\s+adjectives?\b", "ownership words (my, your, his, her)"),
     (r"\b(?:personal|subject)\s+pronouns?\b", "person words (I, you, he, she)"),
     (r"\bimperatives?\b", "action instructions"),
@@ -1067,21 +1067,21 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "minutes": 20,
                     "stage": "Stage 3: Drilling & Phonemic Awareness (Install Resources)",
                     "procedure": (
-                        "Lead choral then individual repetition of target chunks. Run a non-monetary classroom game "
-                        "(e.g., Echo Star Challenge) to isolate, blend, and segment VC and CVC sounds orally."
+                        "Lead choral then individual repetition of target chunks. Run a lively oral echo game "
+                        "to isolate, blend, and segment VC and CVC sounds orally."
                     ),
                     "interaction": "Whole class / Individual",
-                    "competency_materials": "Oral Production | Puppets, flashcards, Star Tracker",
+                    "competency_materials": "Oral Production | Puppets, picture flashcards",
                 },
                 {
                     "minutes": 5,
                     "stage": "Stage 4: Feedback / Exit Ticket (Assessment)",
                     "procedure": (
-                        "Quick 'Ticket to leave': each learner points to a visual or repeats one target chunk "
-                        "before earning a class sticker or team star."
+                        "Quick formative check: each learner points to a visual or repeats one target chunk "
+                        "and shows a smiley/confidence card with supportive teacher praise."
                     ),
                     "interaction": "Individual / T-Ls",
-                    "competency_materials": "Formative Assessment | Exit Ticket prompts, stickers",
+                    "competency_materials": "Formative Assessment | Picture flashcards, smiley cards",
                 },
             ],
         },
@@ -1119,7 +1119,7 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "stage": "Stage 3: Present Meaning & 3-Sound Word Cards (Install Resources)",
                     "procedure": (
                         "Connect decoded words to meaning using pictures and miming. Pairs practice decoding "
-                        "3-sound word cards to earn team points and explorer badges."
+                        "3-sound word cards with supportive teacher and peer feedback."
                     ),
                     "interaction": "T-Ls / Pair",
                     "competency_materials": "Written Comprehension | 3-sound word cards, picture cards",
@@ -1128,10 +1128,10 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "minutes": 5,
                     "stage": "Stage 4: Feedback / Exit Ticket (Assessment)",
                     "procedure": (
-                        "Ticket to leave: learners decode one 3-sound word card aloud and match it to its picture."
+                        "Quick formative check: learners decode one 3-sound word card aloud and match it to its picture."
                     ),
                     "interaction": "Individual / T-Ls",
-                    "competency_materials": "Formative Assessment | Exit Ticket cards, gold stars",
+                    "competency_materials": "Formative Assessment | 3-sound word cards, smiley cards",
                 },
             ],
         },
@@ -1178,11 +1178,11 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "minutes": 5,
                     "stage": "Stage 4: Feedback / Exit Ticket (Assessment)",
                     "procedure": (
-                        "Ticket to leave: hold up slates showing one neatly aligned print word; peers show "
-                        "smiley/thumbs-up feedback and earn team points."
+                        "Formative check: hold up slates showing one neatly aligned print word; peers show "
+                        "smiley/thumbs-up feedback with encouraging teacher praise."
                     ),
                     "interaction": "Individual / Whole class",
-                    "competency_materials": "Formative Assessment | Slates, smiley cards, stickers",
+                    "competency_materials": "Formative Assessment | Slates, smiley cards",
                 },
             ],
         },
@@ -1219,11 +1219,11 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "minutes": 20,
                     "stage": "Stage 3: Role-Play Performance & Supportive Feedback (Assessment)",
                     "procedure": (
-                        "Pairs/groups act out the dialogue in front of the class; peers applaud and award "
-                        "Explorer Badges and Team Stars for clear speaking and polite turn-taking."
+                        "Pairs/groups act out the dialogue in front of the class; peers applaud and give "
+                        "supportive thumbs-up feedback for clear speaking and polite turn-taking."
                     ),
                     "interaction": "Pair / Whole class",
-                    "competency_materials": "Oral Production | Props, classroom Star Chart",
+                    "competency_materials": "Oral Production | Props, puppets, thumbs-up cards",
                 },
                 {
                     "minutes": 5,
@@ -1272,18 +1272,18 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "minutes": 20,
                     "stage": "Stage 3: Drilling & Phonemic Awareness (Install Resources)",
                     "procedure": (
-                        "Conduct choral then individual drilling of formulaic chunks, plus sound isolation/blending "
-                        "through a lively team points mini-challenge."
+                        "Conduct choral then individual drilling of formulaic chunks, plus oral sound isolation "
+                        "and blending through lively classroom echo practice."
                     ),
                     "interaction": "Whole class / Individual",
-                    "competency_materials": "Oral Production | Flashcards, Team Points board",
+                    "competency_materials": "Oral Production | Picture flashcards, puppets",
                 },
                 {
                     "minutes": 5,
                     "stage": "Stage 4: Feedback / Exit Ticket (Assessment)",
                     "procedure": (
-                        "Ticket to leave: learners answer one short oral prompt from a flashcard to collect a "
-                        "gold star sticker."
+                        "Formative check: learners answer one short oral prompt from a picture flashcard and show "
+                        "a smiley/confidence card."
                     ),
                     "interaction": "Individual / T-Ls",
                     "competency_materials": "Formative Assessment | Exit Ticket prompt, stickers",
@@ -1322,8 +1322,8 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "minutes": 20,
                     "stage": "Stage 3: Meaning Check & Word/Sentence Cards (Install Resources)",
                     "procedure": (
-                        "Confirm meaning via visuals/miming; pairs match sentence strips to pictures and earn "
-                        "Explorer Badges for accurate decoding."
+                        "Confirm meaning via visuals/miming; pairs match sentence strips to pictures with "
+                        "supportive teacher and peer feedback for accurate decoding."
                     ),
                     "interaction": "T-Ls / Pair",
                     "competency_materials": "Written Comprehension | Sentence strips, visual cards",
@@ -1371,11 +1371,11 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "minutes": 30,
                     "stage": "Stage 3: Structured Inclusive Reading Games & Review (Install Resources / Practice)",
                     "procedure": (
-                        "Run friendly team rounds engaging EVERY learner in reading, spelling, and pronunciation. "
-                        "Award non-monetary Team Points, Gold Stars, and Explorer Badges."
+                        "Run inclusive team reading games engaging EVERY learner in reading, spelling, and "
+                        "pronunciation with immediate supportive teacher feedback."
                     ),
                     "interaction": "Group / Whole class",
-                    "competency_materials": "Written Comprehension | Word cards, team star board",
+                    "competency_materials": "Written Comprehension | Word cards, flashcards",
                 },
                 {
                     "minutes": 5,
@@ -1483,10 +1483,10 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "stage": "Stage 3: Role-Play Performance & Supportive Feedback (Assessment)",
                     "procedure": (
                         "Pairs/groups act out the dialogue authentically; peers express appreciation with "
-                        "thumbs-up cards and award Explorer Badges and Team Points."
+                        "thumbs-up cards and supportive applause."
                     ),
                     "interaction": "Pair / Whole class",
-                    "competency_materials": "Oral Production | Props, badge board",
+                    "competency_materials": "Oral Production | Props, puppets, thumbs-up cards",
                 },
                 {
                     "minutes": 5,
@@ -1606,10 +1606,10 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "stage": "Stage 5: Follow-up / Real-life Assessment (Post-listening)",
                     "procedure": (
                         "Personalize content to learners' real lives through pair role-plays or info-gap "
-                        "exchanges; award Team Points and Explorer Badges."
+                        "exchanges with supportive teacher feedback."
                     ),
                     "interaction": "Pair / Group",
-                    "competency_materials": "Oral Production | Role-play prompts, star tracker",
+                    "competency_materials": "Oral Production | Role-play prompts, cue cards",
                 },
                 {
                     "minutes": 5,
@@ -1665,11 +1665,11 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "minutes": 10,
                     "stage": "Stage 4: Communicative Practice / Assessment (Assessment)",
                     "procedure": (
-                        "Personalized real-life pair role-plays using the target structure creatively; award "
-                        "Gold Stars and Team Points for accurate interaction."
+                        "Personalized real-life pair role-plays using the target structure creatively with "
+                        "immediate supportive teacher feedback."
                     ),
                     "interaction": "Pair / Group",
-                    "competency_materials": "Oral Production | Cue cards, star board",
+                    "competency_materials": "Oral Production | Cue cards, visuals",
                 },
                 {
                     "minutes": 5,
@@ -1735,8 +1735,8 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "minutes": 10,
                     "stage": "Stage 5: Follow-up / Real-life Assessment (Post-reading)",
                     "procedure": (
-                        "Pair/group oral exchange connecting the text topic to learners' own lives; reward "
-                        "cooperation with Explorer Badges and stickers."
+                        "Pair/group oral exchange connecting the text topic to learners' own lives with "
+                        "positive peer encouragement and verbal praise."
                     ),
                     "interaction": "Pair / Group",
                     "competency_materials": "Oral Production | Real-life prompt cards",
@@ -1796,10 +1796,10 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "stage": "Stage 4: Communicative Practice / Assessment (Assessment)",
                     "procedure": (
                         "Personalized tasks (sentence completion, role-play, info-gap) with immediate feedback "
-                        "to prevent fossilization; award Team Points."
+                        "to prevent fossilization."
                     ),
                     "interaction": "Pair / Group",
-                    "competency_materials": "Oral / Written Practice | Info-gap cards, star chart",
+                    "competency_materials": "Oral / Written Practice | Info-gap cards, prompt sheets",
                 },
                 {
                     "minutes": 5,
@@ -1837,10 +1837,10 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "procedure": (
                         "Run a graded sequence (easy to challenging) of section-aligned classroom games: "
                         "Got it!, Snap!, Dictation Race, Slap the Board, Sentence Anagram, and Sound/Rhyme "
-                        "challenges focusing on British English spelling with immediate feedback and Team Stars."
+                        "challenges focusing on British English spelling with immediate supportive feedback."
                     ),
                     "interaction": "Pair / Group / Team",
-                    "competency_materials": "All Domains | Game cards, board markers, Explorer Badges",
+                    "competency_materials": "All Domains | Game cards, board markers, slates",
                 },
                 {
                     "minutes": 5,
@@ -1899,11 +1899,11 @@ SESSION_BLUEPRINTS: Dict[str, List[Dict[str, Any]]] = {
                     "minutes": 8,
                     "stage": "Stage 4: Post-write — Publishing & Gallery Walk (Assessment)",
                     "procedure": (
-                        "Small groups post their messages for a classroom Gallery Walk and read them aloud to peers; "
-                        "teams earn Gold Stars and Explorer Badges."
+                        "Small groups post their messages for a classroom Gallery Walk and read them aloud to peers "
+                        "with supportive peer feedback."
                     ),
                     "interaction": "Group / Whole class",
-                    "competency_materials": "Written & Oral Prod. | Display wall, stickers",
+                    "competency_materials": "Written & Oral Prod. | Display wall, smiley cards",
                 },
                 {
                     "minutes": 5,
@@ -2428,8 +2428,8 @@ def _reconcile_stage_timings(
     return normalized
 
 
-def _oral_phonics_only(phonics_target: str) -> str:
-    """Strip handwriting-only clauses (Print/Cursive) for strictly oral sessions (Session 1 / Play Roles)."""
+def _oral_phonics_only(phonics_target: str, strip_spelling: bool = True) -> str:
+    """Strip handwriting-only clauses (Print/Cursive) and optional grapheme spelling notation."""
     raw = (phonics_target or "").strip()
     if not raw:
         return "Target section sounds (oral isolation, blending & pronunciation)"
@@ -2440,7 +2440,11 @@ def _oral_phonics_only(phonics_target: str) -> str:
         and not re.search(r"\b(?:print|cursive|connected|joined|uppercase|lowercase|handwriting|capitalize)\b", part, re.IGNORECASE)
     ]
     if oral_parts:
-        return "; ".join(oral_parts)
+        joined = "; ".join(oral_parts)
+        if strip_spelling:
+            joined = re.sub(r"\s+spelt\s+'[^']+'", "", joined, flags=re.IGNORECASE)
+            joined = re.sub(r"\s{2,}", " ", joined).strip()
+        return joined
     letters_match = re.search(r":\s*([a-zA-Z,\s]+)", raw)
     if letters_match:
         letters = ", ".join(ch.strip().lower() for ch in letters_match.group(1).split(",") if ch.strip())
@@ -3098,7 +3102,7 @@ def _build_rich_stage_procedure(
     is_reading_only_3ps = bp_id == "3ps-read-discover"
     raw_phonics = sec.get("phonics_target", "target sounds")
     phonics_target = (
-        _oral_phonics_only(raw_phonics)
+        _oral_phonics_only(raw_phonics, strip_spelling=is_oral_only)
         if (is_oral_only or is_reading_only_3ps)
         else raw_phonics
     )
@@ -3136,8 +3140,8 @@ def _build_rich_stage_procedure(
     # 1. EXIT TICKET / FINAL FEEDBACK (5 mn -> 1 concise formative activity)
     if "exit ticket" in stage_lower:
         return (
-            f"Activity 1 (Ticket to Leave & Star Closure): Show 3 quick flashcards ({w1}, {w2}, {w3}) at the door/desks and close with Gold Stars & Stickers.\n"
-            f'T: "Before we finish, name one word or phrase you learnt today and show your confidence card!"\n'
+            f"Activity 1 (Formative Check & Closure): Show 3 quick flashcards ({w1}, {w2}, {w3}) at the desks/door and praise every learner's effort.\n"
+            f'T: "Before we finish, name one word or phrase you learnt today and show your smiley card!"\n'
             f'Ls: Each pupil produces one target item/chunk for "{clean_topic}" and holds up a green/amber/red smiley card.'
         )
 
@@ -3148,31 +3152,31 @@ def _build_rich_stage_procedure(
             f"Activity 2 (Active Song Listening & TPR): Sing/play the rhythm chant twice while pointing to each picture card and clapping:\n"
             f"Song / Chant: {chant}\n"
             f"Activity 3 (Whole-Class Sing-Along & Mimes): Pupils stand, clap the beat, mime {w1}/{w2}/{w3}, and sing the chorus together.\n"
-            f'T: "Stand up, clap on {w1} and {w2}, and sing with me!" | Ls: Sing aloud with gestures and earn 1 Gold Star per team.'
+            f'T: "Stand up, clap on {w1} and {w2}, and sing with me!" | Ls: Sing aloud with gestures and receive warm verbal praise.'
         )
     if bp_id == "3ps-read-write" and stage_lower.startswith("stage 1"):
         return (
             f"Activity 1 (Finger Gym & Air Stroke Rhythm): Lead 1-minute finger stretches, then trace rhythmic vertical lines, horizontal lines, and circles in the air to a slow clap rhythm.\n"
             f'T: "Fingers up! Trace down-down, round-and-round with me: one, two, three!" | Ls: Trace large strokes in the air and on desks.\n'
-            f"Activity 2 (Slate Pattern Warm-up & Vocab Recall): Learners draw 1 row of rhythmic strokes on lined slates and name 3 topic flashcards ({w1}, {w2}, {w3}) to earn Team Points."
+            f"Activity 2 (Slate Pattern Warm-up & Vocab Recall): Learners draw 1 row of rhythmic strokes on lined slates and name 3 topic flashcards ({w1}, {w2}, {w3}) aloud."
         )
     if bp_id == "4ps-read-write" and stage_lower.startswith("stage 1"):
         return (
             f"Activity 1 (Posture, Grip & Paper-Tilt Check): Model upright sitting, relaxed tripod pencil grip, and slightly tilted copybook/slate positioning.\n"
             f'T: "Back straight, hold your marker gently, and tilt your slate! Show me ready hands!" | Ls: Adjust posture and grip.\n'
-            f"Activity 2 (Pre-Cursive Wave & Loop Warm-up): Learners trace continuous connected loops (uuuu / llll) smoothly across their slates to warm up cursive joins and earn Gold Stars."
+            f"Activity 2 (Pre-Cursive Wave & Loop Warm-up): Learners trace continuous connected loops (uuuu / llll) smoothly across their slates to warm up cursive joins."
         )
     if bp_id == "5ps-get-ready" and stage_lower.startswith("stage 1"):
         return (
             f"Activity 1 (Sequence Roadmap & Portfolio Check — 5 mn): Display 4 topic visuals ({w1}, {w2}, {w3}, {w4}), share the sequence goals clearly, and have learners open their personal portfolios.\n"
             f'T: "Look at these pictures for {clean_topic}! Today we check what you already know — no marks, just do your best and file your sheet!"\n'
-            f'Ls: Name familiar pictures aloud, take out their portfolio sheets, and earn Team Points for motivation.'
+            f'Ls: Name familiar pictures aloud and take out their portfolio sheets.'
         )
     if "(warmer)" in stage_lower or stage_lower.startswith("stage 1: warm-up"):
         stage_mins = int(stage_spec.get("minutes", 10) or 10)
         if stage_mins <= 5:
             return (
-                f"Activity 1 (Diagnostic Flashcard & Phonics Hook): Hold up 4 cards ({w1}, {w2}, {w3}, {w4}) for 2 seconds each and award Team Points for quick recall.\n"
+                f"Activity 1 (Diagnostic Flashcard & Phonics Hook): Hold up 4 cards ({w1}, {w2}, {w3}, {w4}) for 2 seconds each for quick oral recall.\n"
                 f'T: "Look closely! What is this? Sound it out together!"\n'
                 f'Ls: Name each card chorally and clap syllables/target sounds ({phonics_target}) to activate prior knowledge for "{clean_topic}".'
             )
@@ -3180,7 +3184,7 @@ def _build_rich_stage_procedure(
             f"Activity 1 (Diagnostic Flashcard Game — 'Quick Flash'): Hold up 4 cards ({w1}, {w2}, {w3}, {w4}) for 2 seconds each.\n"
             f'T: "Look closely! What is this? Sound it out together!"\n'
             f'Ls: Name each card chorally and clap syllables/target sounds ({phonics_target}).\n'
-            f"Activity 2 (Star Hook): Award Team Points on the right board to activate prior knowledge for '{clean_topic}'."
+            f"Activity 2 (Oral Recall Check): Invite 3 volunteers to point to a card and name it aloud to activate prior knowledge for '{clean_topic}'."
         )
 
     # 3. 3PS & 4PS SESSION 1 — I LISTEN & REPEAT (STRICTLY ORAL)
@@ -3198,7 +3202,7 @@ def _build_rich_stage_procedure(
                 f"Activity 1 (Choral -> Group -> Pair Flashcard Drilling): Hold up picture pairs and drill target chunks with puppets (Team A asks, Team B answers, then swap):\n"
                 f"{drill_lines}\n"
                 f"Activity 2 (Oral Phonemic Awareness — {phonics_target}, NO written text): Pronounce cue words slowly tapping fingers per sound; pupils stand & clap ONLY when they hear the target sound (distractors: pen, bag).\n"
-                f"Activity 3 (Echo Star Challenge): Teacher whispers or mimes a chunk ({w1}, {w2}, {w3}); teams echo cleanly to earn Gold Stars & Explorer Badges."
+                f"Activity 3 (Echo Pronunciation Practice): Teacher whispers or mimes a chunk ({w1}, {w2}, {w3}); teams echo cleanly with supportive teacher praise."
             )
 
     # 4. 3PS & 4PS SESSION 2 — I READ & DISCOVER
@@ -3218,7 +3222,7 @@ def _build_rich_stage_procedure(
                 f"Activity 2 (Word & Sentence Strip Matching): Pairs match 4 word/sentence strips to pictures in 4 minutes:\n"
                 f"Task 1: Match Strips A-D to Pictures 1-4: A) {w1}  B) {w2}  C) {c1}  D) {c2}\n"
                 f"Answer Key: A -> Picture 1 ({w1}) | B -> Picture 2 ({w2}) | C -> Picture 3 ({c1}) | D -> Picture 4 ({c2})\n"
-                f"Activity 3 (Peer Reading Check): Pairs read 2 matched strips aloud to earn Explorer Badges and Team Points.\n"
+                f"Activity 3 (Peer Reading Check): Pairs read 2 matched strips aloud with supportive peer and teacher feedback.\n"
                 f'T: "Point to Strip C and read it aloud to your partner!" | Ls: Track left-to-right and read "{c1}" aloud.'
             )
 
@@ -3238,7 +3242,7 @@ def _build_rich_stage_procedure(
                 f"Activity 2 (Game 2 — Word Jumble Race): Teams unscramble 4 jumbled topic words on desks in 6 minutes:\n"
                 f"Jumbled Words: 1) {j1}   2) {j2}   3) {j3}   4) {j4}\n"
                 f"Answer Key: 1) {w1}   2) {w2}   3) {w3}   4) {w4}\n"
-                f"Activity 3 (Game 3 — Mini-Pictionary & Pronunciation Check): Volunteers draw {w1} or {w2} while teams read & pronounce the matching card to win Gold Stars & Explorer Badges.\n"
+                f"Activity 3 (Game 3 — Mini-Pictionary & Pronunciation Check): Volunteers draw {w1} or {w2} while teams read & pronounce the matching card aloud with peer applause.\n"
                 f'T: "Team A, read your unscrambled word aloud clearly!" | Ls: Read "{w1}" and "{w2}" aloud together.'
             )
 
@@ -3258,7 +3262,7 @@ def _build_rich_stage_procedure(
                 f"teacher circulates checking sizing, spacing, and alignment.\n"
                 f"Activity 2 (Independent Copybook Print Task): Pupils trace and copy 2 target words ({w1}, {w2}) and 1 short print sentence "
                 f"('{c1}') checking capital letters and English '?' / '.' orientation (no free essay writing).\n"
-                f"Activity 3 (Neatness Showcase): Best-aligned slates earn Gold Stars and Stickers.\n"
+                f"Activity 3 (Neatness Showcase): Learners hold up neatly aligned slates for supportive peer thumbs-up feedback.\n"
                 f'T: "Hold up your slates! Check your capital letter and finger space between words!" | Ls: Show slates and self-check alignment.'
             )
 
@@ -3283,7 +3287,7 @@ def _build_rich_stage_procedure(
                 f"Activity 1 (Cursive Join Demo): Model connected/joined (cursive) strokes for 3 Word Bank items ({w1}, {w2}, {w3}) on board lines (tall, short, and descender alignment).\n"
                 f"Activity 2 (Individual Form Completion in Cursive): Learners select words from the Word Bank to complete their own 4-field form "
                 f"in joined cursive handwriting (NOT free paragraph composition) while teacher monitors posture and joins.\n"
-                f"Activity 3 (Partner Alignment Check): Pairs compare spacing and neatness; award Handwriting Gold Stars.\n"
+                f"Activity 3 (Partner Alignment Check): Pairs compare spacing and neatness and give supportive thumbs-up feedback.\n"
                 f'T: "Keep your letters joined smoothly on the base line — check your partner\'s capital letters!" | Ls: Compare forms and give thumbs-up feedback.'
             )
 
@@ -3301,7 +3305,7 @@ def _build_rich_stage_procedure(
             return (
                 f"Activity 1 (Classroom Mini-Stage): 4–5 volunteer pairs perform the dialogue with props and gestures.\n"
                 f"Activity 2 (Active Audience Task): Listening pupils hold up thumbs-up cards whenever they hear {w1} or {w2}.\n"
-                f"Activity 3 (Reward Ceremony): Performers and attentive listeners earn Explorer Badges and Team Points.\n"
+                f"Activity 3 (Supportive Peer Feedback): Performers and attentive listeners receive warm applause and thumbs-up feedback.\n"
                 f'T: "Bravo, Amine and Lina! Audience, what words did you hear?" | Ls: Raise thumbs-up cards and say "{w1}" and "{w2}!"'
             )
 
@@ -3332,8 +3336,8 @@ def _build_rich_stage_procedure(
                 f"Activity 1 (Form-to-Message Prompt Check): Display the diagnostic form and clarify the boxes orally:\n"
                 f"Model Form: {form1}\n"
                 f"Activity 2 (Initial ~{w_words}-Word Message Drafting): Learners individually read the form and write a short initial ~{w_words}-word message on their portfolio sheet.\n"
-                f"Activity 3 (Portfolio Filing & Star Motivation): Learners sign, date, and file all 3 answer sheets safely in personal portfolios for comparison in 'I Check My Progress'; award Star Stickers for effort.\n"
-                f'T: "Place your dated sheets safely in your portfolio — at the end of the sequence you will see how much you improved!" | Ls: File sheets and collect Star Stickers.'
+                f"Activity 3 (Portfolio Filing & Encouragement): Learners sign, date, and file all 3 answer sheets safely in personal portfolios for comparison in 'I Check My Progress'.\n"
+                f'T: "Place your dated sheets safely in your portfolio — at the end of the sequence you will see how much you improved!" | Ls: File sheets neatly in portfolios.'
             )
 
     # 10. 5PS — I LISTEN AND INTERACT
@@ -3361,7 +3365,7 @@ def _build_rich_stage_procedure(
             return (
                 f"Activity 1 (Personalized Pair Info-Gap): Pupils ask their partner 2 real-life questions modelled on the dialogue ({drills[0].split('T: ')[-1].split(' ->')[0]}) and note answers.\n"
                 f'T: "Ask your partner about {w1} and {w2}! Listen carefully and take turns!" | Ls: Interview each other in pairs.\n'
-                f"Activity 2 (Mini-Report & Rewards): 3 pairs present their partner's answer to earn Team Points and Explorer Badges."
+                f"Activity 2 (Mini-Report & Peer Feedback): 3 pairs present their partner's answer aloud with supportive teacher praise."
             )
 
     # 11. 5PS — I LISTEN AND DISCOVER
@@ -3385,7 +3389,7 @@ def _build_rich_stage_procedure(
             return (
                 f"Activity 1 (Personalized Real-Life Role-Play): Pairs invent a 3-turn exchange about their own lives in the context of {clean_topic}.\n"
                 f'T: "Act out your own 3-turn exchange with your partner!" | Ls: Perform short personalized exchanges.\n'
-                f"Activity 2 (Supportive Feedback & Stars): Teacher gives gentle immediate recasts against fossilization and awards Gold Stars."
+                f"Activity 2 (Supportive Feedback): Teacher gives gentle immediate recasts against fossilization and praises clear exchanges."
             )
 
     # 12. 5PS — I READ AND UNDERSTAND
@@ -3413,7 +3417,7 @@ def _build_rich_stage_procedure(
             return (
                 f"Activity 1 (Real-Life Oral Connection): Pairs ask each other 1 personalized question using the model drill ({drills[0].split('T: ')[-1].split(' ->')[0]}) and share 1 sentence with their group.\n"
                 f'T: "Tell your group about your partner!" | Ls: Share 1 real-life sentence aloud.\n'
-                f"Activity 2 (Cooperation Rewards): Award Explorer Badges and Stickers for clear chunked reading and teamwork."
+                f"Activity 2 (Peer Encouragement): Teacher praises clear chunked reading and respectful pair cooperation."
             )
 
     # 13. 5PS — I READ AND DISCOVER
@@ -3458,7 +3462,7 @@ def _build_rich_stage_procedure(
                 f"Activity 1 (Info-Gap & Role-Play): Pairs complete missing details on two split cue cards using target questions:\n"
                 f"Model Form: Card A {form1} <-> Card B {form2}\n"
                 f'T: "Ask your partner to find the missing details on Card B!" | Ls: Exchange questions and answers in pairs.\n'
-                f"Activity 2 (Immediate Feedback Against Fossilization): Teacher circulates with gentle recasts and awards Team Points."
+                f"Activity 2 (Immediate Feedback Against Fossilization): Teacher circulates with gentle recasts and encouraging verbal feedback."
             )
 
     # 14. 5PS — I LEARN AND ENJOY
@@ -3470,7 +3474,7 @@ def _build_rich_stage_procedure(
             f"Activity 2 (Medium — 'Sentence Anagram Relay'): Groups reorder 2 cut-up sentence strips in 6 minutes:\n"
             f"Task 1 (Anagrams): 1) {anag1}   2) {anag2}\n"
             f"Answer Key: 1) {c1}   2) {c2}\n"
-            f"Activity 3 (Challenge — 'Dictation Race & Phonics Hunt'): Teacher models pronunciation clearly before learners write 3 dictated items ({w1}, {w2}, {w3}) on slates; award Gold Stars & Explorer Badges.\n"
+            f"Activity 3 (Challenge — 'Dictation Race & Phonics Hunt'): Teacher models pronunciation clearly before learners write 3 dictated items ({w1}, {w2}, {w3}) on slates with immediate supportive feedback.\n"
             f'T: "Listen twice before writing on your slate: 1) {w1}, 2) {w2}, 3) {w3}! Show slates on three!" | Ls: Write neatly and hold up slates for immediate feedback.'
         )
 
@@ -3496,7 +3500,7 @@ def _build_rich_stage_procedure(
             return (
                 f"Activity 1 (Classroom Gallery Walk): Groups post their finished messages on the wall; teams rotate to read peers' work.\n"
                 f'T: "Read your classmates\' posters and find one neat sentence!" | Ls: Circulate and give peer feedback.\n'
-                f"Activity 2 (Aloud Showcase & Rewards): 3 groups read aloud and earn Gold Stars & Explorer Badges."
+                f"Activity 2 (Aloud Showcase): 3 groups read their edited messages aloud to the class with warm peer applause."
             )
 
     # 16. 5PS — I WRITE (INDIVIDUAL)
@@ -3520,7 +3524,7 @@ def _build_rich_stage_procedure(
             return (
                 f"Activity 1 (Aloud Presentation): 4 learners read their final edited message clearly.\n"
                 f'T: "Listen to your classmate! Show green or smiley cards if the message is clear!" | Ls: Read aloud and listen respectfully.\n'
-                f"Activity 2 (Peer Appreciation): Peers raise smiley/thumbs-up/traffic cards and award Classroom Stickers."
+                f"Activity 2 (Peer Appreciation): Peers raise smiley, thumbs-up, or traffic-light cards to appreciate clear messages."
             )
 
     # 17. 5PS — I CHECK MY PROGRESS (PORTFOLIO EVALUATION & PAUSE PREP)
@@ -3556,7 +3560,7 @@ def _build_rich_stage_procedure(
             return (
                 f"Activity 1 (Portfolio Comparison & Sample Collection): Teacher collects sheets, compares against 'I Get Ready' baselines, and sorts samples into 3 groups for the upcoming 2-hour Pause remediation:\n"
                 f"Pause Rubric: Fast (accurate decoding & full ~{w_words}-word message -> enrichment) | Average (minor spelling/punctuation -> guided practice) | Slow (word-order/decoding gaps -> targeted phonics & scaffolding).\n"
-                f"Activity 2 (Supportive Celebration): Celebrate every pupil's visible growth from 'I Get Ready' with Gold Stars and Stickers.\n"
+                f"Activity 2 (Supportive Feedback): Praise every pupil's visible progress from 'I Get Ready' and build confidence for the Pause remediation session.\n"
                 f'T: "Look at how much better your work is compared to the start of the sequence — well done, everyone!" | Ls: File work in portfolios and show smiley confidence cards.'
             )
 
@@ -3564,7 +3568,7 @@ def _build_rich_stage_procedure(
     return (
         f"Activity 1 (Guided Presentation — '{clean_topic}'): {stage_spec['procedure']}\n"
         f"Target Lexis & Chunks: {vocab_preview} | {c1}\n"
-        f'T: "Let\'s practice together!" | Ls: Work in {stage_spec["interaction"]} using flashcards and slates to earn Team Points.'
+        f'T: "Let\'s practice together!" | Ls: Work in {stage_spec["interaction"]} using flashcards and slates with supportive teacher feedback.'
     )
 
 
@@ -3591,7 +3595,7 @@ def build_system_prompt(
     is_oral_only = bp["id"].endswith("listen-repeat") or bp["id"].endswith("play-roles")
     is_reading_only_3ps = bp["id"] == "3ps-read-discover"
     session_phonics = (
-        _oral_phonics_only(sec["phonics_target"])
+        _oral_phonics_only(sec["phonics_target"], strip_spelling=is_oral_only)
         if (is_oral_only or is_reading_only_3ps)
         else sec["phonics_target"]
     )
@@ -3635,9 +3639,9 @@ def build_system_prompt(
         "  * Writing stages: write exact Print letter families (3PS) or Cursive join model words (4PS) + concrete 4-field Model Form + Word Bank + Model Message + proofreading checklist.\n"
         "  * Role-Play / Game stages: write exact Speaker A / Speaker B cue cards or explicit Game Rules + 4 concrete game items + Answer Key.\n"
         "  * Exit Ticket (5 mn): write the exact single concrete prompt/question/flashcard check + expected learner response.\n"
+        "- STRICT DIDACTIC GUIDE FIDELITY: Do NOT invent non-Guide extras such as gamification quests, Explorer Badges, Team Points, Gold Star charts, or money/coin rewards. Use only authentic Algerian Didactic Guide praise, peer applause, and smiley/thumbs-up/traffic cards.\n"
         "- NEVER include classroom scavenger hunts or multi-step crafts inside a 5-minute Warm-up.\n"
         "- NEVER use explicit grammar metalanguage ('present simple', 'prepositions', 'SV agreement') in objectives or procedures; teach target chunks implicitly.\n"
-        "- In 'whiteboard_layout', write concrete topic vocabulary, model sentences, and phonics words (or NO written text during 3PS/4PS Session 1).\n"
         "- In 'self_reflection', always output '[To be completed by teacher after session]' (never invent past-tense reflections before teaching).\n\n"
         "REQUIRED OUTPUT FORMAT:\n"
         "Return ONLY a single valid JSON object (no markdown fences, escape newlines inside strings as \\n) matching this exact structure:\n"
@@ -3747,7 +3751,7 @@ def build_default_lesson_plan(
     is_oral_only = bp["id"].endswith("listen-repeat") or bp["id"].endswith("play-roles")
     is_reading_only_3ps = bp["id"] == "3ps-read-discover"
     session_phonics = (
-        _oral_phonics_only(sec["phonics_target"])
+        _oral_phonics_only(sec["phonics_target"], strip_spelling=is_oral_only)
         if (is_oral_only or is_reading_only_3ps)
         else sec["phonics_target"]
     )
@@ -3812,10 +3816,10 @@ def build_default_lesson_plan(
         )
 
     exit_ticket = (
-        "Ticket to Leave: Each learner shows a smiley/traffic card and shares one key word or phrase "
-        f"about '{clean_topic}' before earning a Gold Star or Explorer Badge."
+        "Formative Check: Each learner shows a smiley/traffic card and shares one key word or phrase "
+        f"about '{clean_topic}' with supportive teacher feedback."
         if bp["requires_exit_ticket"]
-        else "Portfolio Check: Learners file their answer sheets in personal portfolios and earn a Star Sticker for effort."
+        else "Portfolio Check: Learners date and file their answer sheets safely in personal portfolios for sequence progress tracking."
     )
 
     duration_minutes = int(meta["session_duration_minutes"])
@@ -3823,6 +3827,19 @@ def build_default_lesson_plan(
     wb_items = _extract_vocab_items(sec, clean_topic)
     wb_lexis = ", ".join(wb_items[:6])
     wb_passage = _build_reading_passage(grade=g, sec=sec, clean_topic=clean_topic, items=wb_items)
+
+    if is_oral_only:
+        cross_curricular_str = (
+            "Intellectual & Methodological: Discover the relationship between the context, paralinguistic features, "
+            "and the meaning of spoken words and expressions; use visual and auditory cues to comprehend oral messages. | "
+            "Communicative & Social: React to verbal and non-verbal messages, collaborate respectfully with peers "
+            "in pair/group oral tasks, and participate positively in classroom routines."
+        )
+    else:
+        cross_curricular_str = (
+            f"Intellectual & Methodological: {CROSS_CURRICULAR_COMPETENCIES['Intellectual']} | "
+            f"Communicative & Social: {CROSS_CURRICULAR_COMPETENCIES['Personal and Social']}"
+        )
 
     return {
         "meta": {
@@ -3854,30 +3871,27 @@ def build_default_lesson_plan(
             "subsidiary_objectives": subsidiary_obj,
             "phonics_focus": f"{session_phonics} | Implicit focus: {grammar_str}",
             "core_values": (
-                f"National Identity & Openness to the World: {CORE_VALUES['Citizenship']} "
+                f"Citizenship & Openness to the World: {CORE_VALUES['Citizenship']} "
                 f"{CORE_VALUES['Openness to the World']}"
             ),
-            "cross_curricular_competencies": (
-                f"Intellectual & Methodological: {CROSS_CURRICULAR_COMPETENCIES['Intellectual']} | "
-                f"Communicative & Social: {CROSS_CURRICULAR_COMPETENCIES['Personal and Social']}"
-            ),
+            "cross_curricular_competencies": cross_curricular_str,
             "teaching_materials": (
                 f"Picture flashcards ({clean_topic}), realia, puppets, audio/song track, "
-                "Star & Explorer Badge reward chart (NO written text / NO slates)."
+                "smiley/confidence cards (NO written text / NO slates)."
                 if is_oral_only
                 else f"Flashcards ({clean_topic}), realia, audio/song track, whiteboard, "
-                "learners' slates, Star & Explorer Badge reward chart."
+                "learners' slates, copybooks."
             ),
             "anticipated_problems": anticipated,
             "solutions_plan_b": plan_b,
         },
         "stages": stages,
         "gamification": {
-            "title": "AITADZ Non-Monetary Classroom Star & Explorer Quest",
-            "rewards": list(ALLOWED_GAMIFICATION_REWARDS),
+            "title": "Supportive Classroom Reinforcement",
+            "rewards": ["Verbal Praise", "Peer Applause", "Smiley / Thumbs-up Cards"],
             "description": (
-                f"Teams earn Team Points, Gold Stars, and Explorer Badges for active participation, "
-                f"clear pronunciation, and respectful peer support during '{clean_topic}' tasks."
+                f"Use warm verbal praise, peer applause, and smiley/thumbs-up cards to encourage "
+                f"active participation and respectful turn-taking during '{clean_topic}' tasks."
             ),
         },
         "exit_ticket": exit_ticket,
@@ -3894,10 +3908,9 @@ def build_default_lesson_plan(
                     f"Oral Focus: {session_phonics}"
                 ),
                 "right_panel": (
-                    "Classroom Reward Board:\n"
-                    "- Team A: ★ ★ ★ (Explorer Badges)\n"
-                    "- Team B: ★ ★ ★ (Team Points)\n"
-                    "[Oral participation, puppets & smiley cards — NO slates]"
+                    "Formative Self-Check:\n"
+                    "- Oral participation & puppets\n"
+                    "- Smiley / thumbs-up cards (NO slates)"
                 ),
             }
             if is_oral_only
@@ -3915,11 +3928,8 @@ def build_default_lesson_plan(
                     f"Model Text / Task:\n{wb_passage}"
                 ),
                 "right_panel": (
-                    "Classroom Reward Board:\n"
-                    "- Team A: ★ ★ ★ (Explorer Badges)\n"
-                    "- Team B: ★ ★ ★ (Team Points)\n"
-                    f"Learner Slate Zone:\nTry: {wb_items[0]} | {wb_items[1] if len(wb_items) > 1 else clean_topic}\n"
-                    "[Teacher models & smiley check]"
+                    f"Learner Practice:\nTry: {wb_items[0]} | {wb_items[1] if len(wb_items) > 1 else clean_topic}\n"
+                    "[Teacher models & smiley confidence check]"
                 ),
             }
         ),

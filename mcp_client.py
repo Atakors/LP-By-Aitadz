@@ -346,27 +346,39 @@ class CloudflareMCPClient:
         g = normalize_grade(grade)
         arguments = self._build_mcp_arguments(g, sequence_id, section_id, session_id, topic)
         raw_plan: Optional[Dict[str, Any]] = None
+        self.last_diagnostic = ""
 
         if self.is_configured():
             try:
                 raw_plan = await self._invoke_via_http(arguments, http_client=http_client)
                 if raw_plan is None and http_client is None:
                     raw_plan = await self._invoke_via_mcp_sdk(arguments)
+                if raw_plan is None:
+                    self.last_diagnostic = "MCP returned empty/unparseable payload"
             except Exception as exc:
+                self.last_diagnostic = f"MCP call error: {type(exc).__name__}: {exc}"
                 logger.warning(
                     "Cloudflare MCP Portal call failed (%s); falling back to Didactic Guide synthesizer.",
                     exc,
                 )
         else:
+            self.last_diagnostic = "CLOUDFLARE_MCP_PORTAL_URL not configured"
             logger.info(
                 "CLOUDFLARE_MCP_PORTAL_URL is not configured; using local Didactic Guide synthesizer."
             )
 
         if isinstance(raw_plan, dict) and raw_plan.get("_source") == "fallback":
+            model_name = raw_plan.get("_model", "unknown")
+            ai_err = raw_plan.get("_ai_error", "no details")
+            self.last_diagnostic = f"Worker fallback ({model_name}): {ai_err}"
             logger.warning(
-                "Cloudflare MCP Worker returned fallback plan instead of live AI output; using rich local Didactic synthesizer."
+                "Cloudflare MCP Worker returned fallback plan (%s: %s); using local Didactic synthesizer.",
+                model_name,
+                ai_err,
             )
             raw_plan = None
+        elif isinstance(raw_plan, dict):
+            self.last_diagnostic = f"ok ({raw_plan.get('_source', 'mcp')} / {raw_plan.get('_model', 'default')})"
 
         try:
             return validate_and_normalize_lesson_plan(

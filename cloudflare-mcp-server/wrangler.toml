@@ -6,7 +6,7 @@ compatibility_date = "2025-02-01"
 binding = "AI"
 
 [vars]
-DEFAULT_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+DEFAULT_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 SERVICE_NAME = "aitadz-cloudflare-mcp-server"
 
 # Secrets (configure via: npx wrangler secret put <NAME>):

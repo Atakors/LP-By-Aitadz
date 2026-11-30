@@ -15,7 +15,7 @@
  */
 
 const PROTOCOL_VERSION = "2024-11-05";
-const DEFAULT_WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const DEFAULT_WORKERS_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const OBJECTIVE_PREFIX = "By the end of the session, learners will be able to";
 
 const LEVEL_GUIDELINES = {
@@ -260,14 +260,24 @@ export function extractJsonObject(rawInput) {
     if (typeof rawInput.response === "object" && rawInput.response !== null) {
       return extractJsonObject(rawInput.response);
     }
-    if (Array.isArray(rawInput.choices) && rawInput.choices[0]?.message?.content) {
-      return extractJsonObject(rawInput.choices[0].message.content);
+    if (Array.isArray(rawInput.choices) && rawInput.choices[0]?.message) {
+      const msg = rawInput.choices[0].message;
+      if (msg.content) {
+        const parsed = extractJsonObject(msg.content);
+        if (parsed) return parsed;
+      }
+      if (msg.reasoning_content) {
+        const parsed = extractJsonObject(msg.reasoning_content);
+        if (parsed) return parsed;
+      }
     }
     return null;
   }
 
   if (typeof rawInput !== "string") return null;
-  let text = rawInput.trim();
+  let text = rawInput
+    .replace(/<(?:think|thought)>[\s\S]*?<\/(?:think|thought)>/gi, "")
+    .trim();
   if (!text) return null;
 
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
@@ -728,10 +738,10 @@ function buildFallbackPrompts(args, expectedMinutes) {
   const topic = String(args.topic || "Primary English").trim();
   const sysPrompt =
     args.system_prompt ||
-    `You are an Algerian Primary English Didactic Designer. Return ONLY valid JSON for a ${expectedMinutes}-minute ${grade} (${guide.guide}) lesson plan. Handwriting rule: ${guide.handwriting} Automatically match the number of activities in each stage to the Algerian Didactic Guide and stage duration (1 focused activity for 5-mn warm-ups, exit tickets, or single-task stages; 1-2 for 8-12 mn stages; 2-3+ only for 15-30 mn multi-phase stages — NEVER force a fixed 3 activities in every step). Include verbatim Listening Script / Reading Text / Model Form + Answer Key and explicit 'T:' / 'Ls:' micro-interactions. No explicit grammar lectures, no learner meta-terms (skim/scan/gist/prediction), and non-monetary classroom rewards only (Gold Stars, Explorer Badges, Team Points, Stickers).`;
+    `You are an Algerian Primary English Didactic Designer. Return ONLY valid JSON for a ${expectedMinutes}-minute ${grade} (${guide.guide}) lesson plan. Handwriting rule: ${guide.handwriting} Automatically match the number of activities in each stage to the Algerian Didactic Guide and stage duration (1 focused activity for 5-mn warm-ups, exit tickets, or single-task stages; 1-2 for 8-12 mn stages; 2-3+ only for 15-30 mn multi-phase stages — NEVER force a fixed 3 activities in every step). Include verbatim Listening Script / Reading Text / Model Form + Answer Key and explicit 'T:' / 'Ls:' micro-interactions. Stick strictly to the official Algerian Ministry Didactic Guide: NO explicit grammar lectures, NO learner meta-terms (skim/scan/gist/prediction), NO invented gamification quests/badges/stars/money rewards.`;
   const userPrompt =
     args.user_prompt ||
-    `Create a deeply detailed ${expectedMinutes}-minute ${grade} lesson plan for Sequence "${args.sequence || ""}", Section "${args.section || ""}", Session "${args.session || ""}", Topic "${topic}". Return valid JSON with keys: header, stages, gamification, exit_ticket, whiteboard_layout, self_reflection.`;
+    `Create a deeply detailed ${expectedMinutes}-minute ${grade} lesson plan for Sequence "${args.sequence || ""}", Section "${args.section || ""}", Session "${args.session || ""}", Topic "${topic}". Return valid JSON with keys: header, stages, exit_ticket, self_reflection.`;
   return { sysPrompt, userPrompt };
 }
 
@@ -740,11 +750,14 @@ async function runLessonGeneration(args, env = {}) {
   const expectedMinutes = LEVEL_GUIDELINES[grade].duration_minutes;
   const { sysPrompt, userPrompt } = buildFallbackPrompts(args, expectedMinutes);
   let rawModelOutput = null;
+  let activeModel = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
+  let aiError = "";
 
   // 1. Optional external OpenAI-compatible gateway / provider
   if (env.LLM_BASE_URL && env.LLM_API_KEY) {
     const endpoint = `${String(env.LLM_BASE_URL).replace(/\/+$/, "")}/chat/completions`;
     const modelId = env.LLM_MODEL || "gpt-4o-mini";
+    activeModel = modelId;
     const resp = await fetch(endpoint, {
       method: "POST",
       headers: {
@@ -768,19 +781,44 @@ async function runLessonGeneration(args, env = {}) {
   } else if (env.AI && typeof env.AI.run === "function") {
     // 2. Native Cloudflare Workers AI binding
     const model = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
-    rawModelOutput = await env.AI.run(model, {
+    activeModel = model;
+    const basePayload = {
       messages: [
         { role: "system", content: sysPrompt },
         { role: "user", content: userPrompt },
       ],
-      temperature: 0.4,
-      max_tokens: 4096,
-    });
+      temperature: 0.3,
+      max_tokens: 8192,
+    };
+    try {
+      rawModelOutput = await env.AI.run(model, {
+        ...basePayload,
+        response_format: { type: "json_object" },
+      });
+    } catch (firstErr) {
+      try {
+        rawModelOutput = await env.AI.run(model, basePayload);
+      } catch (secondErr) {
+        aiError = `${firstErr?.message || firstErr} | retry: ${secondErr?.message || secondErr}`;
+      }
+    }
+  } else {
+    aiError = "AI binding unavailable";
   }
 
   const extracted = extractJsonObject(rawModelOutput);
   const normalized = normalizePlan(extracted, args, expectedMinutes);
   normalized._source = extracted ? "workers_ai" : "fallback";
+  normalized._model = activeModel;
+  if (!extracted) {
+    const snippet =
+      typeof rawModelOutput === "string"
+        ? rawModelOutput.slice(0, 180)
+        : rawModelOutput
+          ? JSON.stringify(rawModelOutput).slice(0, 180)
+          : "null";
+    normalized._ai_error = aiError || `JSON extraction failed; raw=${snippet}`;
+  }
   return normalized;
 }
 

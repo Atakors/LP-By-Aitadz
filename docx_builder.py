@@ -72,8 +72,8 @@ TEMPLATES: Dict[str, Dict[str, str]] = {
         "short_name": "Classic Didactic",
         "emoji": "🏛️",
         "description": (
-            "Official Ministry 13-field grid, 5-column procedure table, "
-            "Gamification/Exit Ticket callout, and 3-panel Visual Whiteboard."
+            "Official Ministry Didactic Guide header grid, 5-column procedure table, "
+            "Formative Assessment box, and Teacher Self-Reflection."
         ),
     },
     "modern": {
@@ -529,7 +529,7 @@ def build_classic_lesson_plan_docx(
         ("Phonics / Language Focus", header.get("phonics_focus", ""), False),
         ("Core Values", header.get("core_values", ""), False),
         ("Cross-Curricular Competencies", header.get("cross_curricular_competencies", ""), False),
-        ("Teaching Materials (VAKT)", header.get("teaching_materials", ""), False),
+        ("Teaching Materials", header.get("teaching_materials", ""), False),
         ("Anticipated Problems", header.get("anticipated_problems", ""), False),
         ("Solutions / Plan B", header.get("solutions_plan_b", ""), False),
     ]
@@ -667,111 +667,44 @@ def build_classic_lesson_plan_docx(
     )
 
     # -----------------------------------------------------------------------
-    # BLOCK 4: CALLOUT BOX — EXIT TICKET & NON-MONETARY GAMIFICATION
+    # BLOCK 4: FORMATIVE ASSESSMENT (OFFICIAL DIDACTIC GUIDE)
     # -----------------------------------------------------------------------
-    _add_section_title(doc, "3. Formative Exit Ticket & Non-Monetary Classroom Motivation", HEX_ACCENT_ORANGE)
+    _add_section_title(doc, "3. Formative Assessment", HEX_SKY_BLUE)
 
-    callout_tbl = doc.add_table(rows=2, cols=2)
+    callout_tbl = doc.add_table(rows=1, cols=2)
     callout_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     callout_tbl.autofit = False
     _set_table_borders(
         callout_tbl,
-        outer_color=HEX_ACCENT_ORANGE,
-        inner_color=HEX_SKY_BLUE,
-        outer_sz=10,
+        outer_color=HEX_SKY_BLUE,
+        inner_color=HEX_BORDER_GRAY,
+        outer_sz=8,
         inner_sz=4,
     )
 
     callout_w = [44.0, 140.6]
-    rewards_list = ", ".join(gamification.get("rewards", ["Gold Stars", "Explorer Badges", "Team Points", "Stickers"]))
-    callout_rows = [
-        (
-            "Classroom Gamification\n(Non-Monetary)",
-            f"{gamification.get('title', 'Classroom Star Quest')}: {gamification.get('description', '')}\n"
-            f"Allowed Rewards: {rewards_list}.",
-        ),
-        (
-            "Formative Exit Ticket\n('Ticket to Leave')",
-            exit_ticket or "Learners complete a quick oral/slate check and place an emoji card before leaving.",
-        ),
-    ]
-
-    for idx, (label, content) in enumerate(callout_rows):
-        row = callout_tbl.rows[idx]
-        _prevent_row_split(row)
-        c0, c1 = row.cells[0], row.cells[1]
-        _set_cell_width_mm(c0, callout_w[0])
-        _set_cell_width_mm(c1, callout_w[1])
-        _set_cell_shading(c0, HEX_ACCENT_ORANGE if idx == 0 else HEX_SKY_BLUE)
-        _set_cell_shading(c1, HEX_TINT_ORANGE if idx == 0 else HEX_TINT_BLUE)
-        _set_cell_margins(c0, top_dxa=75, bottom_dxa=75, left_dxa=90, right_dxa=90)
-        _set_cell_margins(c1, top_dxa=75, bottom_dxa=75, left_dxa=95, right_dxa=95)
-        _write_cell_text(c0, label, bold=True, font_size=8.5, color=COLOR_WHITE)
-        _write_cell_text(c1, content, font_size=8.5, color=COLOR_DEEP_NAVY)
-
-    # -----------------------------------------------------------------------
-    # BLOCK 5: VISUAL WHITEBOARD LAYOUT BOX
-    # -----------------------------------------------------------------------
-    _add_section_title(doc, "4. Visual Whiteboard Layout Box", HEX_SKY_BLUE)
-
-    wb_widths = [61.5, 61.6, 61.5]  # sums to 184.6 mm
-    wb_tbl = doc.add_table(rows=2, cols=3)
-    wb_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-    wb_tbl.autofit = False
-    _set_table_borders(
-        wb_tbl,
-        outer_color=HEX_SKY_BLUE,
-        inner_color=HEX_SKY_BLUE,
-        outer_sz=10,
-        inner_sz=6,
+    row = callout_tbl.rows[0]
+    _prevent_row_split(row)
+    c0, c1 = row.cells[0], row.cells[1]
+    _set_cell_width_mm(c0, callout_w[0])
+    _set_cell_width_mm(c1, callout_w[1])
+    _set_cell_shading(c0, HEX_SKY_BLUE)
+    _set_cell_shading(c1, HEX_TINT_BLUE)
+    _set_cell_margins(c0, top_dxa=75, bottom_dxa=75, left_dxa=90, right_dxa=90)
+    _set_cell_margins(c1, top_dxa=75, bottom_dxa=75, left_dxa=95, right_dxa=95)
+    _write_cell_text(c0, "Formative Check", bold=True, font_size=8.5, color=COLOR_WHITE)
+    _write_cell_text(
+        c1,
+        exit_ticket or "Quick formative check: learners demonstrate one target word/phrase and show a smiley confidence card.",
+        font_size=8.5,
+        color=COLOR_DEEP_NAVY,
     )
 
-    wb_titles = [
-        "LEFT BOARD (Context & Lexis)",
-        "CENTER BOARD (Core Model & Practice)",
-        "RIGHT BOARD (Rewards & Slate Zone)",
-    ]
-    wb_contents = [
-        whiteboard.get("left_panel", ""),
-        whiteboard.get("center_panel", ""),
-        whiteboard.get("right_panel", ""),
-    ]
-
-    _prevent_row_split(wb_tbl.rows[0])
-    _prevent_row_split(wb_tbl.rows[1])
-    _set_row_min_height(wb_tbl.rows[1], 24.0)
-
-    for c_idx in range(3):
-        hdr_c = wb_tbl.rows[0].cells[c_idx]
-        _set_cell_width_mm(hdr_c, wb_widths[c_idx])
-        _set_cell_shading(hdr_c, HEX_DEEP_NAVY)
-        _set_cell_margins(hdr_c, top_dxa=70, bottom_dxa=70, left_dxa=80, right_dxa=80)
-        _write_cell_text(
-            hdr_c,
-            wb_titles[c_idx],
-            bold=True,
-            font_size=8.5,
-            color=COLOR_WHITE,
-            align=WD_ALIGN_PARAGRAPH.CENTER,
-        )
-
-        body_c = wb_tbl.rows[1].cells[c_idx]
-        _set_cell_width_mm(body_c, wb_widths[c_idx])
-        _set_cell_shading(body_c, HEX_SOFT_GRAY if c_idx != 1 else HEX_WHITE)
-        _set_cell_margins(body_c, top_dxa=85, bottom_dxa=85, left_dxa=85, right_dxa=85)
-        _write_cell_text(
-            body_c,
-            str(wb_contents[c_idx]),
-            font_size=8.2,
-            color=COLOR_TEXT_DARK,
-            valign=WD_ALIGN_VERTICAL.TOP,
-            rich_prefixes=True,
-        )
-
     # -----------------------------------------------------------------------
-    # BLOCK 6: OFFICIAL TEACHER SELF-REFLECTION GRID (Guide p. 75 / p. 86)
+    # BLOCK 5: OFFICIAL TEACHER SELF-REFLECTION GRID (Guide p. 75 / p. 86)
     # -----------------------------------------------------------------------
-    _add_section_title(doc, "5. Teacher Self-Reflection (Official Guide Footer)", HEX_PRIMARY_BLUE)
+    _add_section_title(doc, "4. Teacher Self-Reflection (Official Guide Footer)", HEX_PRIMARY_BLUE)
+    wb_widths = [61.5, 61.6, 61.5]  # sums to 184.6 mm
 
     sr_tbl = doc.add_table(rows=2, cols=3)
     sr_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
