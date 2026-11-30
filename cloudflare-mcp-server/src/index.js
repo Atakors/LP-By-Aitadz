@@ -609,7 +609,8 @@ export function normalizePlan(rawPlan, args = {}, targetMinutes = null) {
     domains: resolveOfficialDomains(sessionLabel, rawHeader.domains),
     target_competence: scrubMetaTerms(
       String(
-        rawHeader.target_competence ||
+        args?.didactic_schema?.target_competence ||
+          rawHeader.target_competence ||
           `Comprehend and interact using simple language related to ${topic}.`
       )
     ),
@@ -766,7 +767,7 @@ function buildFallbackPrompts(args, expectedMinutes) {
   const lockedObjective = String(args?.didactic_schema?.session_objective || "").trim();
   const sysPrompt =
     args.system_prompt ||
-    `You are an Algerian Ministry of National Education (CNP) Primary English Inspector & Master Teacher. Return ONLY valid JSON for a ${expectedMinutes}-minute ${grade} (${guide.guide}) lesson plan. OBJECTIVE-FIRST RULE: Conceive every stage (Warmer -> Install Resources -> Assessment) specifically so learners achieve the exact official Session Objective. Handwriting rule: ${guide.handwriting} Automatically match the number of activities in each stage to the Algerian Didactic Guide and stage duration (1 focused activity for 5-mn warm-ups, exit tickets, or single-task stages; 1-2 for 8-12 mn stages; 2-3+ only for 15-30 mn multi-phase stages — NEVER force a fixed 3 activities in every step). Include verbatim Listening Script / Reading Text / Model Form + Answer Key and explicit 'T:' / 'Ls:' micro-interactions. Stick strictly to the official Algerian Ministry Didactic Guide: NO explicit grammar lectures, NO learner meta-terms (skim/scan/gist/prediction), NO invented gamification quests/badges/stars/whiteboard boxes/money rewards.`;
+    `You are an Algerian Ministry of National Education (CNP) Primary English Inspector & Master Teacher. Return ONLY valid JSON for a ${expectedMinutes}-minute ${grade} (${guide.guide}) lesson plan. OBJECTIVE-FIRST RULE: Conceive every stage (Warmer -> Install Resources -> Assessment) specifically so learners achieve the exact official Session Objective. PHONETICS & LEVEL RULES: Verify every phonics target and distractor by actual British English (RP) pronunciation (never spelling — e.g. Monday /ˈmʌndeɪ/ contains /ʌ/, never use it as a 'no /ʌ/' distractor); keep EVERY question, dialogue, and task strictly within the current grade/section's introduced chunks (never introduce higher-grade structures like 'Does... like...?' in 3PS). Handwriting rule: ${guide.handwriting} Automatically match the number of activities in each stage to the Algerian Didactic Guide and stage duration (1 focused activity for 5-mn warm-ups, exit tickets, or single-task stages; 1-2 for 8-12 mn stages; 2-3+ only for 15-30 mn multi-phase stages — NEVER force a fixed 3 activities in every step). Include verbatim Listening Script / Reading Text / Model Form + Answer Key and explicit 'T:' / 'Ls:' micro-interactions. Stick strictly to the official Algerian Ministry Didactic Guide: NO explicit grammar lectures, NO learner meta-terms (skim/scan/gist/prediction), NO invented gamification quests/badges/stars/whiteboard boxes/money rewards.`;
   const objectiveLine = lockedObjective ? ` Locked Official Session Objective: "${lockedObjective}".` : "";
   const userPrompt =
     args.user_prompt ||

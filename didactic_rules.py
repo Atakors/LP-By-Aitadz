@@ -73,59 +73,87 @@ TARGET_COMPETENCIES: Dict[str, Dict[str, str]] = {
     "3PS": {
         "Oral Comprehension": (
             "Comprehend oral messages and identify the meaning of words in familiar "
-            "contexts using paralinguistic features."
+            "context using paralinguistic features."
         ),
         "Oral Production": (
-            "Interact orally in short communicative situations related to the learner's "
-            "immediate environment using simple words and formulaic chunks."
+            "Interact orally in communicative situations related to the learner's "
+            "daily concern and interests using simple words and expressions."
         ),
         "Written Comprehension": (
-            "Decode symbols, read simple messages of about 30 words, and understand "
+            "Decode symbols, read simple messages of about 30 words and understand "
             "the meaning of words and structures using graphophonic knowledge and visuals."
         ),
         "Written Production": (
-            "Write letters, words, and simple sentences in script/print handwriting "
-            "using correct sizing, spacing, alignment, and punctuation."
+            "Write letters, words and simple sentences using correct handwriting and punctuation."
         ),
     },
     "4PS": {
         "Oral Comprehension": (
-            "Comprehend oral messages and identify the meaning of words, expressions, "
-            "and sentences in familiar contexts using paralinguistic features."
+            "Comprehend oral messages and identify the meaning of words, expressions "
+            "and sentences in familiar context using paralinguistic features."
         ),
         "Oral Production": (
             "Interact orally in communicative situations related to the learner's "
-            "immediate environment, daily concerns, and interests using simple words, "
-            "expressions, and sentences."
+            "immediate environment, daily concern and interests using simple words, "
+            "expressions and sentences."
         ),
         "Written Comprehension": (
-            "Decode symbols, read simple messages of about 30-40 words, and understand "
-            "the meaning of words and sentences using reading basics and decoding strategies."
+            "Decode symbols, read simple messages of about 40 words and understand "
+            "the meaning of words and sentences using reading basics and the decoding strategies."
         ),
         "Written Production": (
-            "Produce words using connected/joined (cursive) handwriting to fill in a "
-            "topic-related form with specific details from the learner's immediate environment."
+            "Produce words using correct handwriting to fill in a form with specific "
+            "details related to the learners' immediate environment, daily concern and interests."
         ),
     },
     "5PS": {
         "Oral Comprehension": (
-            "Comprehend short oral passages (20-40 words) and identify the overall idea "
-            "and specific details using context and visual aids."
+            "Interpret oral messages in communicative situations related to the learner's "
+            "immediate environment and daily concern using paralinguistic features."
         ),
         "Oral Production": (
-            "Interact orally in personalized real-life communicative situations using "
-            "target chunks, appropriate intonation, and intelligible pronunciation."
+            "Interact orally in communicative situations related to the learner's "
+            "immediate environment and daily concern using familiar words, expressions, "
+            "simple sentences and paralinguistic features."
         ),
         "Written Comprehension": (
-            "Decode and read short simple texts (~20/30/40 words by sequence level) with "
-            "meaningful chunking to locate the overall idea and specific details."
+            "Decode a short simple message of about 40 words and understand its meaning "
+            "using reading skills."
         ),
         "Written Production": (
-            "Transform notes from a form into simple accurate sentences (~10/15/20 words) "
-            "and link them into a short message using proper writing mechanics (writing for reinforcement)."
+            "Transfer notes into a message of about 20 words related to the learner's "
+            "immediate environment and daily concern using writing mechanics."
+        ),
+        "Global Competence": (
+            "Interpret oral messages and interact orally, decode a short simple message "
+            "to understand its meaning, and produce a very short written message."
         ),
     },
 }
+
+
+def get_official_target_competence(grade: str, session_id: str) -> str:
+    """Return the exact official Ministry/CNP Target Competence for a grade & session."""
+    g = normalize_grade(grade)
+    sid = str(session_id or "").strip().lower()
+    comps = TARGET_COMPETENCIES[g]
+
+    if sid in ("5ps-get-ready", "5ps-check-progress"):
+        return comps["Global Competence"]
+    if sid.endswith("read-write") or sid in ("5ps-learn-to-write", "5ps-write"):
+        return comps["Written Production"]
+    if sid.endswith("play-roles"):
+        return comps["Oral Production"]
+    if sid.endswith(("read-discover", "read-enjoy", "read-understand")):
+        return comps["Written Comprehension"]
+    if sid == "5ps-learn-enjoy":
+        return f"{comps['Oral Production']} {comps['Written Production']}"
+    if sid.endswith(("listen-repeat", "listen-interact", "listen-discover")):
+        return f"{comps['Oral Comprehension']} {comps['Oral Production']}"
+
+    bp = get_session_blueprint(g, session_id)
+    primary_domain = bp["domains"][0] if bp.get("domains") else "Oral Comprehension"
+    return comps.get(primary_domain, next(iter(comps.values())))
 
 # ---------------------------------------------------------------------------
 # 2. GRADE METADATA & PEDAGOGICAL CONSTRAINTS
@@ -4462,12 +4490,16 @@ def build_system_prompt(
         "  * 8-12 minute stages (Presentation/Discovery, Communicative Practice, Follow-up, Post-write): 1 to 2 focused activities.\n"
         "  * 15-30 minute multi-phase core stages (Install Resources, Mechanical Practice, Reading Decoding+Comprehension, Cooperative/Individual Writing, Graded Games): 2 to 3 (or 4 when prescribed by the Guide) progressive activities matching the Guide's exact phases.\n"
         "- REQUIRED VERBATIM CLASSROOM CONTENT PER STAGE TYPE:\n"
-        "  * Song / Chant stages ('I Sing & Have Fun'): write the actual 4-6 line child-friendly song/chant lyrics using target words + exact TPR mimes.\n"
-        "  * Listening stages: write a natural 4-6 turn dialogue with Algerian pupil names (Amine, Lina, Yacine, Meriem) directly modeling the Session Objective + exact oral comprehension Q&A (T: / Ls:) + numbered cue-card drills + concrete oral phonics words & distractors.\n"
+        "  * Song / Chant stages ('I Sing & Have Fun'): write the actual 4-6 line child-friendly song/chant lyrics using target words + exact TPR mimes, AND include a final pass where learners sing independently while the teacher walks around listening to individual pitches (KS1 p. 21).\n"
+        "  * Listening stages: write a natural 4-6 turn dialogue with Algerian pupil names (Amine, Lina, Yacine, Meriem) directly modeling the Session Objective + exact oral comprehension Q&A (T: / Ls:) + numbered cue-card drills + concrete oral phonics words & distractors (in 3PS, include oral VC/CVC isolating, blending, and segmenting such as /ʌ/-/p/ -> up, /s/-/ʌ/-/n/ -> sun).\n"
         "  * Reading stages: write the complete level-calibrated Reading Text (~20-40 words) + phonics decoding words + exact numbered Question Cards (Who/What/Where/When) + exact numbered Gap-Fill / True-False / Anagram items (1, 2, 3) + complete Answer Key.\n"
         "  * Writing stages: write exact Print letter families (3PS) or Cursive join model words (4PS) + concrete 4-field Model Form + Word Bank + Model Message + proofreading checklist.\n"
         "  * Role-Play / Game stages: write exact Speaker A / Speaker B cue cards or explicit Game Rules + 4 concrete game items + Answer Key.\n"
         "  * Exit Ticket (5 mn): write the exact single concrete prompt/question/flashcard check + expected learner response.\n"
+        "- BRITISH ENGLISH (RP) PHONETIC ACCURACY RULE (CRITICAL — ALL LEVELS, ALL SESSIONS): Verify EVERY target word and EVERY distractor in phonics/phonemic-awareness games by actual British English (RP) pronunciation, NEVER by spelling! Common traps to NEVER commit:\n"
+        "  * /ʌ/ appears in Sunday (/ˈsʌndeɪ/), Monday (/ˈmʌndeɪ/), under, number, mother, brother, son, come, love, colour — NEVER put 'Monday' or 'mother' as a 'no /ʌ/' distractor! Good distractors lacking /ʌ/ are Arabic, English, Art, Maths, pen, book.\n"
+        "  * /i/ (six, live, in) vs /i:/ (green, teacher, three); /ʊ/ (book, good, foot) vs /u:/ (school, blue, two); /ʃ/ (English, she, shop) vs /ʧ/ (French, chair, teacher); /ð/ (the, this, mother) vs /θ/ (three, toothache, mouth, health); /ʒ/ (pleasure, television) vs /dʒ/ (gendarme, judge, age); /j/ (yes, young) vs /w/ (when, what, water).\n"
+        "- GRADE- & SECTION-APPROPRIATE LANGUAGE RULE (CRITICAL — ALL LEVELS, ALL SESSIONS): EVERY teacher question, listening script, reading text, drill, and comprehension check MUST stay strictly within the current grade, sequence, and section's introduced vocabulary and target chunks! NEVER introduce higher-grade structures prematurely (e.g., NEVER ask 'Does Lina like maths?' or use 'Do/Does... like + -ing?' in 3PS; NEVER use 'Have you got...?' before 3PS Seq 4; NEVER use past tense or complex clauses in KS1/KS3). Check comprehension using ONLY the section's exact target chunks and simple level-appropriate questions (e.g., 'Is this maths? Yes/No!', 'When do we have Arabic? On Sunday!').\n"
         "- STRICT DIDACTIC GUIDE FIDELITY: Do NOT invent non-Guide extras such as gamification quests, Explorer Badges, Team Points, Gold Star charts, Whiteboard Layout Boxes, or money/coin rewards. Use only authentic Algerian Didactic Guide praise, peer applause, and smiley/thumbs-up/traffic cards.\n"
         "- NEVER include classroom scavenger hunts or multi-step crafts inside a 5-minute Warm-up.\n"
         "- NEVER use explicit grammar metalanguage ('present simple', 'present continuous', 'prepositions', 'SV agreement', 'imperatives') or learner-facing meta-terms ('skim', 'scan', 'gist', 'prediction') in objectives or procedures; teach target chunks implicitly.\n"
@@ -4531,12 +4563,14 @@ def build_system_prompt(
     if pack.get("chunks"):
         model_chunks_hint = f"\n- Official Model Chunks / Target Sentences: {' | '.join(pack['chunks'])}"
 
+    official_target_comp = get_official_target_competence(g, bp["id"])
     user_prompt = (
         f"Design a real, classroom-ready {duration_minutes}-minute Algerian Primary English lesson plan directly achieving the locked Official Session Objective below:\n"
         f"- Grade: {g} ({meta['label']})\n"
         f"- Sequence {seq['number']}: {seq['title']} ({seq['guide_pages']})\n"
         f"- Section {sec['number']}: {sec['title']} ({sec['guide_pages']})\n"
         f"- Session: {bp['title']} ({bp['guide_pages']})\n"
+        f"- Official Target Competence (LOCKED — copy verbatim into header.target_competence): {official_target_comp}\n"
         f"- Session Objective (EVERY stage must build directly toward this): {session_objective_line}\n"
         f"- Teacher's Specific Lesson Topic / Focus: {clean_topic}\n"
         f"- Target Vocabulary (use these concrete words in scripts, songs, drills & tasks): {', '.join(clean_vocab_list)}\n"
@@ -4567,10 +4601,7 @@ def build_default_lesson_plan(
     bp = get_session_blueprint(g, session_id)
     clean_topic = (topic or "").strip() or sec["title"].replace(f"Section {sec['number']}: ", "")
 
-    primary_domain = bp["domains"][0] if bp["domains"] else "Oral Comprehension"
-    target_comp = TARGET_COMPETENCIES[g].get(
-        primary_domain, next(iter(TARGET_COMPETENCIES[g].values()))
-    )
+    target_comp = get_official_target_competence(g, bp["id"])
     grammar_str = scrub_learner_meta_terms("; ".join(sec["implicit_grammar"]))
     is_oral_only = bp["id"].endswith("listen-repeat") or bp["id"].endswith("play-roles")
     is_reading_only_3ps = bp["id"] == "3ps-read-discover"
@@ -4774,6 +4805,7 @@ _PINNED_HEADER_KEYS: Tuple[str, ...] = (
     "section",
     "session",
     "domains",
+    "target_competence",
     "phonics_focus",
     "core_values",
     "cross_curricular_competencies",

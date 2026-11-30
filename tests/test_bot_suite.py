@@ -1724,7 +1724,36 @@ def test_official_session_objectives_catalog_and_gemma4_prompt_injection():
     expected_obj = didactic_rules.get_official_session_objective("5ps-s2-1", "5ps-read-understand")
     assert expected_obj in usr_p
 
-    # Verify MCP client forwards locked session_objective in didactic_schema
+    # Verify MCP client forwards locked session_objective & target_competence in didactic_schema
     client = CloudflareMCPClient(portal_url="https://example.workers.dev/mcp")
     mcp_args = client._build_mcp_arguments("5PS", "5ps-seq-2", "5ps-s2-1", "5ps-read-understand", "Town Amenities")
     assert mcp_args["didactic_schema"]["session_objective"] == expected_obj
+    assert mcp_args["didactic_schema"]["target_competence"] == didactic_rules.get_official_target_competence(
+        "5PS", "5ps-read-understand"
+    )
+
+    # Verify all 3 guardrails (RP phonetic accuracy, level-appropriate language, pinned Target Competence) across ALL levels
+    for lvl, seq_id, sec_id, ses_id, expected_tc_snippet in (
+        ("3PS", "3ps-seq-2", "3ps-s2-2", "3ps-listen-repeat", "Comprehend oral messages and identify the meaning of words"),
+        ("3PS", "3ps-seq-1", "3ps-s1-1", "3ps-read-write", "Write letters, words and simple sentences"),
+        ("4PS", "4ps-seq-2", "4ps-s2-1", "4ps-read-write", "Produce words using correct handwriting to fill in a form"),
+        ("4PS", "4ps-seq-4", "4ps-s4-2", "4ps-play-roles", "Interact orally in communicative situations"),
+        ("5PS", "5ps-seq-1", "5ps-s1-1", "5ps-get-ready", "Interpret oral messages and interact orally"),
+        ("5PS", "5ps-seq-3", "5ps-s3-2", "5ps-write", "Transfer notes into a message of about 20 words"),
+    ):
+        sp, up = didactic_rules.build_system_prompt(lvl, seq_id, sec_id, ses_id, "")
+        assert "BRITISH ENGLISH (RP) PHONETIC ACCURACY RULE" in sp
+        assert "GRADE- & SECTION-APPROPRIATE LANGUAGE RULE" in sp
+        assert "Official Target Competence (LOCKED" in up
+        assert expected_tc_snippet in up
+
+        # Even if LLM tries to paraphrase target_competence, normalizer pins official Ministry wording
+        norm = didactic_rules.validate_and_normalize_lesson_plan(
+            {"header": {"target_competence": "Paraphrased informal competence"}},
+            grade=lvl,
+            sequence_id=seq_id,
+            section_id=sec_id,
+            session_id=ses_id,
+        )
+        assert expected_tc_snippet in norm["header"]["target_competence"]
+        assert "Paraphrased informal competence" not in norm["header"]["target_competence"]
