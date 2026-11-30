@@ -142,7 +142,10 @@ def extract_json_payload(raw_text: Any) -> Optional[Dict[str, Any]]:
     if not isinstance(raw_text, str):
         return None
 
-    text = raw_text.strip()
+    text = re.sub(r"<(?:think|thought)>[\s\S]*?</(?:think|thought)>", "", raw_text, flags=re.IGNORECASE)
+    text = re.sub(r"<\|thought\|>[\s\S]*?<\|thought\|>", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"<unused94>thought[\s\S]*?<unused95>", "", text, flags=re.IGNORECASE)
+    text = text.strip()
     if not text:
         return None
 
@@ -188,7 +191,7 @@ class CloudflareMCPClient:
         cf_client_secret: Optional[str] = None,
         tool_name: Optional[str] = None,
         model: Optional[str] = None,
-        timeout: float = 45.0,
+        timeout: Optional[float] = None,
     ) -> None:
         self.portal_url = (portal_url or os.environ.get("CLOUDFLARE_MCP_PORTAL_URL", "")).strip()
         self.cf_client_id = (cf_client_id or os.environ.get("CF_ACCESS_CLIENT_ID", "")).strip()
@@ -199,7 +202,13 @@ class CloudflareMCPClient:
             tool_name or os.environ.get("CF_MCP_TOOL_NAME", "generate_lesson_plan")
         ).strip()
         self.model = (model or os.environ.get("CF_MCP_MODEL", "")).strip()
-        self.timeout = timeout
+        if timeout is not None:
+            self.timeout = float(timeout)
+        else:
+            try:
+                self.timeout = float(os.environ.get("CF_MCP_TIMEOUT", "90.0"))
+            except ValueError:
+                self.timeout = 90.0
 
     def is_configured(self) -> bool:
         return bool(self.portal_url)

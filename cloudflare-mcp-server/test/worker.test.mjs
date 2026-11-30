@@ -117,7 +117,8 @@ test("tools/call generate_lesson_plan invokes Workers AI, scrubs meta/monetary t
         aiCalls += 1;
         assert.equal(model, TEST_ENV.DEFAULT_AI_MODEL);
         assert.equal(input.messages.length, 2);
-        assert.equal(input.max_tokens, 8192);
+        assert.equal(input.max_tokens, 4096);
+        assert.equal(input.reasoning_effort, "none");
         return {
           response:
             "```json\n" +
@@ -318,4 +319,19 @@ test("tools/call generate_lesson_plan preserves didactic_schema.session_objectiv
   assert.ok(capturedUserPrompt.includes(lockedObj));
   const body = await res.json();
   assert.equal(body.result.structuredContent.header.session_objectives, lockedObj);
+});
+
+test("extractJsonObject strips Gemma 4 native thought tokens and retries unparseable attempt", async () => {
+  const { extractJsonObject } = await import("../src/index.js");
+  const withGemma4Thoughts =
+    '<unused94>thought\nLet me plan {"draft": true}\n<unused95>{"header":{"session_objectives":"read words"},"stages":[]}';
+  const parsed = extractJsonObject(withGemma4Thoughts);
+  assert.ok(parsed);
+  assert.equal(parsed.header.session_objectives, "read words");
+
+  const withPipeThoughts =
+    '<|thought|>thinking {bad json<|thought|>{"header":{"session_objectives":"write print letters"},"stages":[]}';
+  const parsed2 = extractJsonObject(withPipeThoughts);
+  assert.ok(parsed2);
+  assert.equal(parsed2.header.session_objectives, "write print letters");
 });

@@ -254,6 +254,10 @@ export function extractJsonObject(rawInput) {
     if (rawInput.header || rawInput.stages || rawInput.whiteboard_layout) {
       return rawInput;
     }
+    if (rawInput.result && typeof rawInput.result === "object") {
+      const parsed = extractJsonObject(rawInput.result);
+      if (parsed) return parsed;
+    }
     if (typeof rawInput.response === "string") {
       return extractJsonObject(rawInput.response);
     }
@@ -271,12 +275,30 @@ export function extractJsonObject(rawInput) {
         if (parsed) return parsed;
       }
     }
+    if (Array.isArray(rawInput.output)) {
+      for (const item of rawInput.output) {
+        if (typeof item?.text === "string") {
+          const parsed = extractJsonObject(item.text);
+          if (parsed) return parsed;
+        }
+        if (Array.isArray(item?.content)) {
+          for (const part of item.content) {
+            if (typeof part?.text === "string") {
+              const parsed = extractJsonObject(part.text);
+              if (parsed) return parsed;
+            }
+          }
+        }
+      }
+    }
     return null;
   }
 
   if (typeof rawInput !== "string") return null;
   let text = rawInput
     .replace(/<(?:think|thought)>[\s\S]*?<\/(?:think|thought)>/gi, "")
+    .replace(/<\|thought\|>[\s\S]*?<\|thought\|>/gi, "")
+    .replace(/<unused94>thought[\s\S]*?<unused95>/gi, "")
     .trim();
   if (!text) return null;
 
@@ -794,20 +816,32 @@ async function runLessonGeneration(args, env = {}) {
         { role: "system", content: sysPrompt },
         { role: "user", content: userPrompt },
       ],
-      temperature: 0.3,
-      max_tokens: 8192,
+      temperature: 0.4,
+      max_tokens: 4096,
     };
-    try {
-      rawModelOutput = await env.AI.run(model, {
-        ...basePayload,
-        response_format: { type: "json_object" },
-      });
-    } catch (firstErr) {
+    const attempts = [
+      { ...basePayload, reasoning_effort: "none" },
+      basePayload,
+    ];
+    const errors = [];
+    for (const payload of attempts) {
       try {
-        rawModelOutput = await env.AI.run(model, basePayload);
-      } catch (secondErr) {
-        aiError = `${firstErr?.message || firstErr} | retry: ${secondErr?.message || secondErr}`;
+        const candidate = await env.AI.run(model, payload);
+        rawModelOutput = candidate;
+        if (extractJsonObject(candidate)) {
+          break;
+        }
+        const rawPreview =
+          typeof candidate === "string"
+            ? candidate.slice(0, 140)
+            : JSON.stringify(candidate || {}).slice(0, 140);
+        errors.push(`unparseable(${rawPreview})`);
+      } catch (err) {
+        errors.push(String(err?.message || err));
       }
+    }
+    if (!extractJsonObject(rawModelOutput) && errors.length > 0) {
+      aiError = errors.join(" | ");
     }
   } else {
     aiError = "AI binding unavailable";
@@ -826,6 +860,10 @@ async function runLessonGeneration(args, env = {}) {
           : "null";
     normalized._ai_error = aiError || `JSON extraction failed; raw=${snippet}`;
   }
+  console.log(
+    `[aitadz-mcp] grade=${grade} model=${activeModel} source=${normalized._source}` +
+      (normalized._ai_error ? ` err=${normalized._ai_error.slice(0, 200)}` : "")
+  );
   return normalized;
 }
 
