@@ -314,9 +314,19 @@ def build_section_keyboard(grade: str, sequence_id: str) -> types.InlineKeyboard
     return kb
 
 
-def build_session_keyboard(grade: str) -> types.InlineKeyboardMarkup:
+def build_session_keyboard(
+    grade: str,
+    section_id: Optional[str] = None,
+) -> types.InlineKeyboardMarkup:
     kb = types.InlineKeyboardMarkup(row_width=1)
+    sec_str = str(section_id or "").strip().lower()
     for bp in get_sessions(grade):
+        # KS3 pp. 29-30 & 70-71: 'I Get Ready' only opens Section 1; 'I Check My Progress' only closes Section 2
+        if grade.upper() == "5PS" and sec_str:
+            if sec_str.endswith("-1") and bp["id"] == "5ps-check-progress":
+                continue
+            if sec_str.endswith("-2") and bp["id"] == "5ps-get-ready":
+                continue
         kb.add(
             types.InlineKeyboardButton(
                 f"📝 {bp['title']}",
@@ -1247,7 +1257,7 @@ def create_bot(
                 chat_id,
                 msg_id,
                 parse_mode="HTML",
-                reply_markup=build_session_keyboard(grade),
+                reply_markup=build_session_keyboard(grade, sec["id"]),
             )
             return
 
@@ -1269,7 +1279,7 @@ def create_bot(
                 chat_id,
                 msg_id,
                 parse_mode="HTML",
-                reply_markup=build_session_keyboard(grade),
+                reply_markup=build_session_keyboard(grade, sec["id"]),
             )
             return
 

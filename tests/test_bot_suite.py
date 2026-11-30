@@ -1800,6 +1800,14 @@ def test_5ps_get_ready_and_check_my_progress_share_exact_ks3_sequence_tasks():
         assert pack["listening_script"] in gr_usr and pack["listening_script"] in cp_usr
         assert pack["reading_text"] in gr_usr and pack["reading_text"] in cp_usr
         assert pack["writing_form"] in gr_usr and pack["writing_form"] in cp_usr
+        assert "NEVER write the Model Expected Message on the board" in gr_usr
+        assert "NEVER choral unison with the teacher" in cp_usr
+
+        # Section-aware 5PS Telegram keyboard: Sec 1 has I Get Ready (no I Check My Progress); Sec 2 vice versa
+        kb_s1 = [b.callback_data for row in bot_module.build_session_keyboard("5PS", sec1_id).keyboard for b in row]
+        kb_s2 = [b.callback_data for row in bot_module.build_session_keyboard("5PS", sec2_id).keyboard for b in row]
+        assert "ses:5ps-get-ready" in kb_s1 and "ses:5ps-check-progress" not in kb_s1
+        assert "ses:5ps-check-progress" in kb_s2 and "ses:5ps-get-ready" not in kb_s2
 
         # If an LLM drifts and invents a different dialogue/text, normalizer restores the exact KS3 tasks
         drifting_llm = {
