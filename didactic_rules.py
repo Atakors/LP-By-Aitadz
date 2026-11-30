@@ -231,7 +231,7 @@ PEDAGOGICAL_CONSTRAINTS: Dict[str, List[str]] = {
         "Grammar must ALWAYS be taught implicitly in context (chunks in 3PS/4PS; inductive discovery in 5PS) — NEVER lecture on explicit grammatical rules or metalanguage.",
         "Young concrete-operational learners (ages 7-11) require VAKT multisensory aids (flashcards, realia, gestures, mimes, songs, slates).",
         "Never use learner-facing didactic meta-terms ('skim', 'scan', 'gist', 'prediction') when addressing pupils.",
-        "Any classroom gamification or motivation must strictly use non-monetary rewards (stars, explorer badges, team points, stickers, smiley/traffic cards).",
+        "Classroom motivation and formative feedback must strictly use official Didactic Guide techniques (verbal praise, peer applause, smiley/thumbs-up/traffic cards) — NEVER invent gamification quests, badges, star charts, or monetary rewards.",
     ],
     "3PS": [
         "Session timing: 60 minutes total across ordered stages.",
@@ -2922,52 +2922,859 @@ def _format_communicative_objectives(objectives: List[str]) -> str:
     return "; ".join(parts)
 
 
+# ---------------------------------------------------------------------------
+# 6B. EXACT OFFICIAL PER-SESSION OBJECTIVES (KS1 2023 & KS3 2024)
+# ---------------------------------------------------------------------------
+# Mapped by (section_id, session_id) across all 146 official scheduled sessions
+# (3PS: 48, 4PS: 50, 5PS: 48) plus 6 sequence-level fallbacks for cross-section
+# 5PS Get Ready / Check My Progress slots (152 total combinations).
+
+OFFICIAL_SESSION_OBJECTIVES: Dict[Tuple[str, str], str] = {
+    # ===================== YEAR 3 PRIMARY (3PS — KS1 2023, pp. 33-44) =====================
+    # Seq 1 Sec 1: Family (KS1 p. 33)
+    ("3ps-s1-1", "3ps-listen-repeat"): (
+        "By the end of the session, learners will be able to introduce family members "
+        "(family relationship and name), ask and answer simple oral questions about family members "
+        "(Who is it? It's my father/mother... What's his/her name? His/her name is...), and recognize "
+        "simple family words in a familiar oral context using phonemic awareness."
+    ),
+    ("3ps-s1-1", "3ps-read-discover"): (
+        "By the end of the session, learners will be able to read simple words related to family, "
+        "identify and sound letters of the alphabet in simple family words, and discover the "
+        "grapheme-phoneme relationship using decoding strategies."
+    ),
+    ("3ps-s1-1", "3ps-read-write"): (
+        "By the end of the session, learners will be able to write Print lowercase Family 1 "
+        "('l' family: i, j, l, t, u) accurately, applying the features of print handwriting "
+        "(shaping, sizing, spacing, and alignment)."
+    ),
+    ("3ps-s1-1", "3ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a short oral scene introducing "
+        "family members and asking and answering questions about their relationships and names "
+        "(Who is it? / What's his/her name?)."
+    ),
+    # Seq 1 Sec 2: Friends (KS1 p. 34)
+    ("3ps-s1-2", "3ps-listen-repeat"): (
+        "By the end of the session, learners will be able to greet people and take leave, introduce "
+        "themselves (name, age, language, place of residence) and a friend (name, age), ask and answer "
+        "questions about a friend's name and age (What's your name? How old are you?), count from 0 to 10, "
+        "and recognize simple words using phonemic awareness."
+    ),
+    ("3ps-s1-2", "3ps-read-discover"): (
+        "By the end of the session, learners will be able to read simple words related to friends and "
+        "numbers (0-10), identify words containing the vowel sound /i/ spelt 'i' (in, six, live), and "
+        "discover the grapheme-phoneme relationship."
+    ),
+    ("3ps-s1-2", "3ps-read-write"): (
+        "By the end of the session, learners will be able to write Print UPPERCASE Family 1 "
+        "('l' family: I, J, L, T, U) accurately (remembering that the word 'I' is always uppercase), "
+        "applying shaping, sizing, spacing, and alignment."
+    ),
+    ("3ps-s1-2", "3ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a short oral dialogue greeting a "
+        "friend, introducing themselves (name, age, residence, language) and a friend, asking and "
+        "answering about name and age, and taking leave."
+    ),
+    # Seq 2 Sec 1: School Objects (KS1 p. 35)
+    ("3ps-s2-1", "3ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name, identify, and locate classroom "
+        "objects and colours, ask and answer simple oral questions about them (What's this? It's a... "
+        "Where's...? It's in/on/under... What colour is...? It's...), and recognize simple words "
+        "using phonemic awareness."
+    ),
+    ("3ps-s2-1", "3ps-read-discover"): (
+        "By the end of the session, learners will be able to read simple words related to school "
+        "objects and colours, identify and sound letters of the alphabet in simple topic words, and "
+        "discover the grapheme-phoneme relationship."
+    ),
+    ("3ps-s2-1", "3ps-read-write"): (
+        "By the end of the session, learners will be able to write Print lowercase Family 2 "
+        "('r' family: b, h, k, m) accurately, applying shaping, sizing, spacing, and alignment."
+    ),
+    ("3ps-s2-1", "3ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a short classroom dialogue "
+        "asking and answering questions about school objects, their colours, and their locations "
+        "(What's this? / Where's...? / What colour is...?)."
+    ),
+    # Seq 2 Sec 2: School Subjects (KS1 p. 36)
+    ("3ps-s2-2", "3ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name and identify school subjects and "
+        "days of the week, ask and answer simple oral questions about when subjects take place "
+        "(When do you have Maths? I have Maths on Monday), and recognize simple words using "
+        "phonemic awareness."
+    ),
+    ("3ps-s2-2", "3ps-read-discover"): (
+        "By the end of the session, learners will be able to read simple words related to school "
+        "subjects and days of the week, identify words containing the vowel sound /ʌ/ spelt 'u' "
+        "(under, number, Sunday), and discover the grapheme-phoneme relationship."
+    ),
+    ("3ps-s2-2", "3ps-read-write"): (
+        "By the end of the session, learners will be able to write Print UPPERCASE Family 2 "
+        "('r' family: B, H, K, M) accurately, capitalize the first letter of days of the week, and "
+        "practise print handwriting at letter and very short word levels (shaping, sizing, spacing, alignment)."
+    ),
+    ("3ps-s2-2", "3ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a short oral dialogue asking "
+        "and answering questions about school subjects and the days of the week (When do you have...? / On...)."
+    ),
+    # Seq 3 Sec 1: Describing a House (KS1 p. 37)
+    ("3ps-s3-1", "3ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name and identify rooms in a flat or house, "
+        "ask and answer simple oral questions describing a house (In my house/flat, there is a kitchen / "
+        "there are two bedrooms. Is there a...? Yes, there is / No, there isn't.), and recognize simple "
+        "words using phonemic awareness."
+    ),
+    ("3ps-s3-1", "3ps-read-discover"): (
+        "By the end of the session, learners will be able to read simple words related to rooms in a "
+        "flat or house, identify and sound letters of the alphabet in simple topic words, and discover "
+        "the grapheme-phoneme relationship."
+    ),
+    ("3ps-s3-1", "3ps-read-write"): (
+        "By the end of the session, learners will be able to write Print lowercase Family 2 "
+        "('r' family: n, p, r) accurately and practise print handwriting at letter and very short word "
+        "levels (shaping, sizing, spacing, and alignment)."
+    ),
+    ("3ps-s3-1", "3ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a short oral scene describing "
+        "rooms in a flat or house and asking and answering 'Is there a...?' questions."
+    ),
+    # Seq 3 Sec 2: Locating Rooms in a House (KS1 p. 38)
+    ("3ps-s3-2", "3ps-listen-repeat"): (
+        "By the end of the session, learners will be able to locate people and rooms in a flat or house, "
+        "ask and answer simple oral questions about where people and rooms are (Where is Ali? He is in "
+        "the kitchen. Where's the kitchen? It's next to / opposite the dining room.), and recognize "
+        "simple words using phonemic awareness."
+    ),
+    ("3ps-s3-2", "3ps-read-discover"): (
+        "By the end of the session, learners will be able to read simple words related to rooms in a "
+        "flat or house, identify and discriminate consonant sounds /p/ (spelt 'p') vs. /b/ (spelt 'b') "
+        "(pen / Ben), and discover the grapheme-phoneme relationship."
+    ),
+    ("3ps-s3-2", "3ps-read-write"): (
+        "By the end of the session, learners will be able to write Print UPPERCASE Family 2 "
+        "('r' family: N, P, R) accurately and practise print handwriting at letter and short word "
+        "levels (shaping, sizing, spacing, and alignment)."
+    ),
+    ("3ps-s3-2", "3ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a short oral dialogue asking and "
+        "answering where family members and rooms are located in a house (Where is...? / It's next to / opposite...)."
+    ),
+    # Seq 4 Sec 1: Toys (KS1 p. 39)
+    ("3ps-s4-1", "3ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name and identify common toys, ask and "
+        "answer simple oral questions about toys (What's this toy? It's a doll. Have you got toys? "
+        "Yes, I've got a/an...), and recognize simple words using phonemic awareness."
+    ),
+    ("3ps-s4-1", "3ps-read-discover"): (
+        "By the end of the session, learners will be able to read simple words related to toys, "
+        "identify and sound letters of the alphabet in simple toy words, and discover the "
+        "grapheme-phoneme relationship."
+    ),
+    ("3ps-s4-1", "3ps-read-write"): (
+        "By the end of the session, learners will be able to write Print lowercase Family 3 "
+        "('c' family: c, a, d, e, g) accurately and practise print handwriting at letter and short word "
+        "levels (shaping, sizing, spacing, and alignment)."
+    ),
+    ("3ps-s4-1", "3ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a short oral dialogue naming toys "
+        "and asking and answering 'What's this toy?' and 'Have you got...?'."
+    ),
+    # Seq 4 Sec 2: Favourite Toy (KS1 p. 40)
+    ("3ps-s4-2", "3ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name and identify favourite toys and their "
+        "colours, ask and answer simple oral questions about someone's favourite toy and its colour "
+        "(What's your favourite toy? My favourite toy's a doll. What's its colour? It's...), and "
+        "recognize simple words using phonemic awareness."
+    ),
+    ("3ps-s4-2", "3ps-read-discover"): (
+        "By the end of the session, learners will be able to read simple words related to toys and "
+        "colours, identify words containing the vowel sound /æ/ spelt 'a' (black, bag), and discover "
+        "the grapheme-phoneme relationship."
+    ),
+    ("3ps-s4-2", "3ps-read-write"): (
+        "By the end of the session, learners will be able to write Print UPPERCASE Family 3 "
+        "('c' family: C, A, D, E, G) accurately and practise print handwriting at letter and short word "
+        "levels (shaping, sizing, spacing, and alignment)."
+    ),
+    ("3ps-s4-2", "3ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a short oral dialogue asking and "
+        "answering about someone's favourite toy and its colour."
+    ),
+    # Seq 5 Sec 1: Pets (KS1 p. 41)
+    ("3ps-s5-1", "3ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name and identify common pets, ask and "
+        "answer simple oral questions about having a pet and its name (Have you got a pet? Yes, I have. "
+        "What is it? It's a cat. What is its name? Its name is...), and recognize simple words using "
+        "phonemic awareness."
+    ),
+    ("3ps-s5-1", "3ps-read-discover"): (
+        "By the end of the session, learners will be able to read simple words related to pets, "
+        "identify and sound letters of the alphabet in simple pet words, and discover the "
+        "grapheme-phoneme relationship."
+    ),
+    ("3ps-s5-1", "3ps-read-write"): (
+        "By the end of the session, learners will be able to write Print lowercase Family 3 "
+        "('c' family: o, q, f, s) accurately and practise print handwriting at letter, word, and simple "
+        "sentence levels (shaping, sizing, spacing, and alignment)."
+    ),
+    ("3ps-s5-1", "3ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a short oral dialogue asking and "
+        "answering about pets and their names."
+    ),
+    # Seq 5 Sec 2: Pet's Body Parts (KS1 p. 42)
+    ("3ps-s5-2", "3ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name and identify pets' body parts "
+        "(hair, tail, bill, feather, fin with big/small, long/short), ask and answer simple oral "
+        "questions about pets' body parts (Have you got a pet? It has got a long tail.), and "
+        "recognize simple words using phonemic awareness."
+    ),
+    ("3ps-s5-2", "3ps-read-discover"): (
+        "By the end of the session, learners will be able to read simple words related to pets and "
+        "their body parts, identify words containing the vowel sound /ɒ/ spelt 'o' (on, dog), and "
+        "discover the grapheme-phoneme relationship."
+    ),
+    ("3ps-s5-2", "3ps-read-write"): (
+        "By the end of the session, learners will be able to write Print UPPERCASE Family 3 "
+        "('c' family: O, Q, F, S) accurately and practise print handwriting at letter, word, and simple "
+        "sentence levels (shaping, sizing, spacing, and alignment)."
+    ),
+    ("3ps-s5-2", "3ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a short oral dialogue asking "
+        "about a pet and describing its body parts."
+    ),
+    # Seq 6 Sec 1: Party Invitation (KS1 p. 43)
+    ("3ps-s6-1", "3ps-listen-repeat"): (
+        "By the end of the session, learners will be able to express offers and birthday party "
+        "invitations, express and respond to thanks, ask and answer questions about party time "
+        "(My birthday is on Saturday. What time is the party? It's at two. Ok, thank you. / My pleasure.), "
+        "and recognize simple words using phonemic awareness."
+    ),
+    ("3ps-s6-1", "3ps-read-discover"): (
+        "By the end of the session, learners will be able to read simple words related to a party "
+        "invitation, identify and sound letters of the alphabet in topic words including the vowel "
+        "sound /e/ spelt 'e' (ten), and discover the grapheme-phoneme relationship."
+    ),
+    ("3ps-s6-1", "3ps-read-write"): (
+        "By the end of the session, learners will be able to write Print lowercase Family 4 "
+        "(v, w, x, y, z) accurately and practise print handwriting at letter, word, and simple "
+        "sentence levels (shaping, sizing, spacing, and alignment)."
+    ),
+    ("3ps-s6-1", "3ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a short oral dialogue inviting "
+        "friends to a fancy birthday party, asking the party time, and expressing/responding to thanks."
+    ),
+    # Seq 6 Sec 2: Party Celebration (KS1 p. 44)
+    ("3ps-s6-2", "3ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name party objects, foods, tableware, "
+        "and fancy-face parts (eyes, nose, ears, mouth, lips, cheeks), express wishes, feelings, and "
+        "emotions (Happy birthday! Please, help yourself / Have a drink, please. Thanks. / My pleasure.), "
+        "and recognize simple words using phonemic awareness."
+    ),
+    ("3ps-s6-2", "3ps-read-discover"): (
+        "By the end of the session, learners will be able to read simple words related to a birthday "
+        "celebration, identify and discriminate consonant sounds /f/ (spelt 'f') vs. /v/ (spelt 'v') "
+        "(fan / van), and discover the grapheme-phoneme relationship."
+    ),
+    ("3ps-s6-2", "3ps-read-write"): (
+        "By the end of the session, learners will be able to write Print UPPERCASE Family 4 "
+        "(V, W, X, Y, Z) accurately and practise print handwriting at letter, word, and simple "
+        "sentence levels (shaping, sizing, spacing, and alignment)."
+    ),
+    ("3ps-s6-2", "3ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a birthday celebration scene "
+        "expressing wishes and feelings, offering food and drinks politely, and thanking guests."
+    ),
+
+    # ===================== YEAR 4 PRIMARY (4PS — KS1 2023, pp. 63-72) =====================
+    # Seq 1 Sec 1: Family (KS1 p. 63)
+    ("4ps-s1-1", "4ps-listen-repeat"): (
+        "By the end of the session, learners will be able to introduce extended family members "
+        "(relationship, name, age 11-30, occupation, residence), ask and answer oral questions about "
+        "family members' name, age, occupation, and residence, and recognize simple words using "
+        "phonemic awareness."
+    ),
+    ("4ps-s1-1", "4ps-read-discover"): (
+        "By the end of the session, learners will be able to read a very short text of about 30 words "
+        "related to extended family using decoding strategies, and read and identify words containing "
+        "the vowel sounds /i/ vs. /i:/."
+    ),
+    ("4ps-s1-1", "4ps-read-enjoy"): (
+        "By the end of the session, learners will be able to read and reinforce extended-family and "
+        "jobs vocabulary, spelling, and /i/ vs. /i:/ pronunciation through structured, inclusive "
+        "reading games (Board Race, Word Jumble Race, Pictionary)."
+    ),
+    ("4ps-s1-1", "4ps-read-write"): (
+        "By the end of the session, learners will be able to copy family words and sentences using "
+        "connected (cursive) handwriting and complete a family member / family tree form appropriately, "
+        "applying correct handwriting features, capitalization, and punctuation."
+    ),
+    ("4ps-s1-1", "4ps-play-roles"): (
+        "By the end of the session, learners will be able to act out an oral dialogue introducing an "
+        "extended family member and asking/answering about age, job, and residence (Who is it? It's my "
+        "cousin, Ahmed. How old is he? Is he a teacher? Does he live in Algiers?)."
+    ),
+    # Seq 1 Sec 2: Friends (KS1 p. 64)
+    ("4ps-s1-2", "4ps-listen-repeat"): (
+        "By the end of the session, learners will be able to introduce friends and e-pals (name, age "
+        "01-30, occupation, nationality, residence, language), name countries and nationalities, ask "
+        "and answer questions about friends/e-pals, and recognize simple words using phonemic awareness."
+    ),
+    ("4ps-s1-2", "4ps-read-discover"): (
+        "By the end of the session, learners will be able to read a very short text of about 30 words "
+        "related to friends and e-pals using decoding strategies, and read and identify words containing "
+        "the sounds /ʃ/ vs. /ʧ/ (English / French)."
+    ),
+    ("4ps-s1-2", "4ps-read-enjoy"): (
+        "By the end of the session, learners will be able to read and reinforce countries, nationalities, "
+        "languages, and numbers vocabulary, spelling, and /ʃ/ vs. /ʧ/ pronunciation through structured "
+        "reading games."
+    ),
+    ("4ps-s1-2", "4ps-read-write"): (
+        "By the end of the session, learners will be able to copy friend/e-pal words and sentences in "
+        "connected (cursive) handwriting and complete a friend / e-pal ID card form appropriately with "
+        "correct handwriting features, capitals, and punctuation."
+    ),
+    ("4ps-s1-2", "4ps-play-roles"): (
+        "By the end of the session, learners will be able to act out an oral dialogue introducing an "
+        "e-pal and asking/answering about name, nationality, country, and age (This is my e-pal... "
+        "Is he French? No, he is English. He lives in England. How old is he?)."
+    ),
+    # Seq 2 Sec 1: Facilities (KS1 p. 65)
+    ("4ps-s2-1", "4ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name school facilities (classrooms, "
+        "library, canteen, schoolyard, staffroom, toilets, trees, flowers), ask and answer oral "
+        "questions about school facilities (Is this your school? Is there a library? There are large "
+        "classrooms...), and recognize simple words using phonemic awareness."
+    ),
+    ("4ps-s2-1", "4ps-read-discover"): (
+        "By the end of the session, learners will be able to read a very short text of about 30 words "
+        "related to school facilities using decoding strategies, and read and identify words containing "
+        "the sounds /ʊ/ vs. /u:/ (book / school)."
+    ),
+    ("4ps-s2-1", "4ps-read-enjoy"): (
+        "By the end of the session, learners will be able to read and reinforce school facilities and "
+        "descriptive words, spelling, and /ʊ/ vs. /u:/ pronunciation through structured reading games."
+    ),
+    ("4ps-s2-1", "4ps-read-write"): (
+        "By the end of the session, learners will be able to copy school-facilities words and sentences "
+        "in connected (cursive) handwriting and complete a school profile / facilities form appropriately "
+        "with correct handwriting features, capitals, and punctuation."
+    ),
+    ("4ps-s2-1", "4ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a dialogue greeting a friend and "
+        "asking/answering about their school and its facilities (Is this your school? Is there a library? "
+        "There are large classrooms...)."
+    ),
+    # Seq 2 Sec 2: Mapping (KS1 p. 66)
+    ("4ps-s2-2", "4ps-listen-repeat"): (
+        "By the end of the session, learners will be able to locate school facilities using place words "
+        "(in, next to, opposite, on the left/right, behind, in front of), ask and answer questions about "
+        "school facility locations (Where is the staffroom please? It's in front of the library, on the "
+        "right.), and recognize simple words using phonemic awareness."
+    ),
+    ("4ps-s2-2", "4ps-read-discover"): (
+        "By the end of the session, learners will be able to read a very short text of about 30 words "
+        "related to school mapping using decoding strategies, and read and identify words containing "
+        "the sound /ð/."
+    ),
+    ("4ps-s2-2", "4ps-read-enjoy"): (
+        "By the end of the session, learners will be able to read and reinforce school facilities and "
+        "location vocabulary, spelling, and /ð/ pronunciation through structured reading games."
+    ),
+    ("4ps-s2-2", "4ps-read-write"): (
+        "By the end of the session, learners will be able to copy school-location words and sentences "
+        "in connected (cursive) handwriting and complete a school map / directory form appropriately "
+        "with correct handwriting features, capitals, and punctuation."
+    ),
+    ("4ps-s2-2", "4ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a dialogue asking politely where "
+        "a school facility is and giving its location (Where is the staffroom please? It's in front of "
+        "the library, on the right/left. Thank you.)."
+    ),
+    # Seq 3 Sec 1: Fun Time (KS1 p. 67)
+    ("4ps-s3-1", "4ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name fun-time activities (indoor/outdoor, "
+        "individual/team sports, seasons, weekend), ask and answer questions about favourite fun-time "
+        "activities (Do you like playing hide and seek? No, I prefer to play cord skipping.), and "
+        "recognize simple words using phonemic awareness."
+    ),
+    ("4ps-s3-1", "4ps-read-discover"): (
+        "By the end of the session, learners will be able to read a very short text of about 35 words "
+        "related to fun-time activities using decoding strategies, and read and identify words "
+        "containing the sound /ɔ:/."
+    ),
+    ("4ps-s3-1", "4ps-read-enjoy"): (
+        "By the end of the session, learners will be able to read and reinforce fun-time activities, "
+        "sports, and seasons vocabulary, spelling, and /ɔ:/ pronunciation through structured reading games."
+    ),
+    ("4ps-s3-1", "4ps-read-write"): (
+        "By the end of the session, learners will be able to copy fun-time words and sentences in "
+        "connected (cursive) handwriting and complete a fun-time activity form appropriately with "
+        "correct handwriting features, capitals, and punctuation."
+    ),
+    ("4ps-s3-1", "4ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a break-time dialogue asking and "
+        "answering about favourite fun-time activities (It's the break. Let's have fun! Do you like "
+        "playing...? No, I prefer to play...)."
+    ),
+    # Seq 3 Sec 2: Games (KS1 p. 68)
+    ("4ps-s3-2", "4ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name common games (individual, team, "
+        "physical, mental, digital: board games, card games, cord skipping, hide and seek, water "
+        "balloon fight), ask and answer questions about favourite games, and recognize simple words "
+        "using phonemic awareness."
+    ),
+    ("4ps-s3-2", "4ps-read-discover"): (
+        "By the end of the session, learners will be able to read a very short text of about 35 words "
+        "related to games using decoding strategies, and read and identify words containing the sound /ɑ:/."
+    ),
+    ("4ps-s3-2", "4ps-read-enjoy"): (
+        "By the end of the session, learners will be able to read and reinforce games vocabulary, "
+        "spelling, and /ɑ:/ pronunciation through structured reading games."
+    ),
+    ("4ps-s3-2", "4ps-read-write"): (
+        "By the end of the session, learners will be able to copy games words and sentences in "
+        "connected (cursive) handwriting and complete a favourite games form appropriately with "
+        "correct handwriting features, capitals, and punctuation."
+    ),
+    ("4ps-s3-2", "4ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a weekend dialogue asking and "
+        "answering about favourite games and suggesting playing together (On weekends, I play... Do "
+        "you like to play...? My favourite game is... Me too. We can play after school.)."
+    ),
+    # Seq 4 Sec 1: Healthy Food (KS1 p. 69)
+    ("4ps-s4-1", "4ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name healthy foods (bread, cereals, "
+        "vegetables, fruit, meat, drinks, dairy, fish), ask and answer oral questions about healthy "
+        "meals (What's for lunch/dinner? We are having soup, fish and fresh orange juice. It's not "
+        "healthy!), and recognize simple words using phonemic awareness."
+    ),
+    ("4ps-s4-1", "4ps-read-discover"): (
+        "By the end of the session, learners will be able to read a very short text of about 35 words "
+        "related to healthy food using decoding strategies, and read and identify words containing the "
+        "sounds /ə/ vs. /ɜ:/."
+    ),
+    ("4ps-s4-1", "4ps-read-enjoy"): (
+        "By the end of the session, learners will be able to read and reinforce healthy-food vocabulary, "
+        "spelling, and /ə/ vs. /ɜ:/ pronunciation through structured reading games."
+    ),
+    ("4ps-s4-1", "4ps-read-write"): (
+        "By the end of the session, learners will be able to copy healthy-food words and sentences in "
+        "connected (cursive) handwriting and complete a healthy meal / menu form appropriately with "
+        "correct handwriting features, capitals, and punctuation."
+    ),
+    ("4ps-s4-1", "4ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a family mealtime dialogue asking "
+        "what is for lunch or dinner and comparing healthy vs. unhealthy food choices."
+    ),
+    # Seq 4 Sec 2: Health (KS1 p. 70)
+    ("4ps-s4-2", "4ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name body parts (head, shoulders, knees, "
+        "toes, legs, arms), ask and answer questions about common health problems (headache, toothache, "
+        "flu, stomachache), give simple health advice (Brush your teeth... / Stop eating sweets...), "
+        "and recognize simple words using phonemic awareness."
+    ),
+    ("4ps-s4-2", "4ps-read-discover"): (
+        "By the end of the session, learners will be able to read a very short text of about 35 words "
+        "related to health and body parts using decoding strategies, and read and identify words "
+        "containing the sound /θ/."
+    ),
+    ("4ps-s4-2", "4ps-read-enjoy"): (
+        "By the end of the session, learners will be able to read and reinforce body parts and common "
+        "illnesses vocabulary, spelling, and /θ/ pronunciation through structured reading games."
+    ),
+    ("4ps-s4-2", "4ps-read-write"): (
+        "By the end of the session, learners will be able to copy health words and sentences in "
+        "connected (cursive) handwriting and complete a health check / advice form appropriately with "
+        "correct handwriting features, capitals, and punctuation."
+    ),
+    ("4ps-s4-2", "4ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a dialogue expressing a common "
+        "health problem and giving/receiving simple health advice (Oops, I have a terrible toothache. "
+        "Brush your teeth after each meal and stop eating sweets.)."
+    ),
+    # Seq 5 Sec 1: Farm Animals (KS1 p. 71)
+    ("4ps-s5-1", "4ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name farm animals (cow, sheep, goat, "
+        "chicken, chick, horse, duck, donkey, mouse), ask and answer questions about their name, food, "
+        "body parts, size, and colour (What is your favourite one? Do they eat grass? No, they eat "
+        "grains.), and recognize simple words using phonemic awareness."
+    ),
+    ("4ps-s5-1", "4ps-read-discover"): (
+        "By the end of the session, learners will be able to read a very short text of about 40 words "
+        "related to farm animals using decoding strategies, and read and identify words containing the "
+        "sounds studied in previous sequences."
+    ),
+    ("4ps-s5-1", "4ps-read-enjoy"): (
+        "By the end of the session, learners will be able to read and reinforce farm-animal names, "
+        "body parts, food vocabulary, spelling, and reviewed target sounds through structured reading games."
+    ),
+    ("4ps-s5-1", "4ps-read-write"): (
+        "By the end of the session, learners will be able to copy farm-animal words and sentences in "
+        "connected (cursive) handwriting and complete a farm animal fact form appropriately with "
+        "correct handwriting features, capitals, and punctuation."
+    ),
+    ("4ps-s5-1", "4ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a farm-visit dialogue talking "
+        "about favourite farm animals, their features, and what they eat."
+    ),
+    # Seq 5 Sec 2: Zoo Animals (KS1 p. 72)
+    ("4ps-s5-2", "4ps-listen-repeat"): (
+        "By the end of the session, learners will be able to name zoo animals (lion, zebra, elephant, "
+        "panda, giraffe, tiger, snake, deer), ask and answer questions about their name, food, body "
+        "parts, colour, size, and habitat, and recognize simple words using phonemic awareness."
+    ),
+    ("4ps-s5-2", "4ps-read-discover"): (
+        "By the end of the session, learners will be able to read a very short text of about 40 words "
+        "related to zoo animals using decoding strategies, and read and identify words containing the "
+        "sounds studied in previous sequences."
+    ),
+    ("4ps-s5-2", "4ps-read-enjoy"): (
+        "By the end of the session, learners will be able to read and reinforce zoo-animal names, body "
+        "parts, food, habitat vocabulary, spelling, and reviewed target sounds through structured reading games."
+    ),
+    ("4ps-s5-2", "4ps-read-write"): (
+        "By the end of the session, learners will be able to copy zoo-animal words and sentences in "
+        "connected (cursive) handwriting and complete a zoo animal profile form appropriately with "
+        "correct handwriting features, capitals, and punctuation."
+    ),
+    ("4ps-s5-2", "4ps-play-roles"): (
+        "By the end of the session, learners will be able to act out a zoo-visit dialogue talking about "
+        "favourite zoo animals, their colours, sizes, and features (What's your favourite? I love the "
+        "lion, it's big... My favourite is the zebra, it is fast.)."
+    ),
+
+    # ===================== YEAR 5 PRIMARY (5PS — KS3 2024, pp. 30-52, 58-69, 73-85) =====================
+    # Seq 1 Sec 1: Jobs and Occupations (Read ~20w | Write ~10w — KS3 pp. 58-59, 73-74, 80)
+    ("5ps-s1-1", "5ps-get-ready"): (
+        "By the end of the session, learners will be able to engage with Sequence 1's initial problem "
+        "situation (Jobs, Occupations and Hobbies) across oral comprehension, short reading (~20 words), "
+        "and form-to-message writing (~10 words), expressing initial representations and filing dated "
+        "baseline sheets in their portfolios."
+    ),
+    ("5ps-s1-1", "5ps-listen-interact"): (
+        "By the end of the session, learners will be able to listen to a very short oral passage to "
+        "identify its overall idea, name and identify common jobs and places of work, and interact "
+        "orally asking and answering about family members' and friends' jobs."
+    ),
+    ("5ps-s1-1", "5ps-listen-discover"): (
+        "By the end of the session, learners will be able to retain oral chunks and implicitly discover "
+        "and practise the target oral structure (What's your father's job? / He is a gendarme.), word "
+        "order, subject-action word matching, word boundaries, and intonation in personalized oral exchanges."
+    ),
+    ("5ps-s1-1", "5ps-read-understand"): (
+        "By the end of the session, learners will be able to decode and read aloud a short simple text "
+        "of about 20 words about jobs and occupations fluently in meaningful chunks applying the target "
+        "sounds /ʒ/ vs. /dʒ/, and identify its overall idea and specific information."
+    ),
+    ("5ps-s1-1", "5ps-read-discover"): (
+        "By the end of the session, learners will be able to implicitly discover the target written "
+        "structure (She is a teacher in a primary school.) from the previously read text—noticing word "
+        "order, word boundaries, subject-action word matching, and punctuation—and manipulate it in "
+        "controlled and communicative practice."
+    ),
+    ("5ps-s1-1", "5ps-learn-enjoy"): (
+        "By the end of the session, learners will be able to practise and reinforce targeted gaps in "
+        "jobs vocabulary, British-English spelling (-er, -or, -ist, -ian), punctuation, word order, "
+        "subject-action word matching, and /ʒ/ vs. /dʒ/ phonemic awareness through graded language games."
+    ),
+    ("5ps-s1-1", "5ps-learn-to-write"): (
+        "By the end of the session, learners will be able to work cooperatively in small groups "
+        "(modelling, drafting, proofreading, publishing) to transform form notes about a person's job "
+        "and workplace into a short accurate message of about 10 words in joined handwriting applying "
+        "writing mechanics."
+    ),
+    ("5ps-s1-1", "5ps-write"): (
+        "By the end of the session, learners will be able to individually transform form notes about "
+        "a person's job and workplace into a short accurate written message of about 10 words in joined "
+        "handwriting applying writing mechanics, then self-proofread, peer-review, edit, and read aloud."
+    ),
+    ("5ps-s1-1", "5ps-check-progress"): (
+        "By the end of the session, learners will be able to demonstrate global competence across "
+        "Sequence 1 (Jobs, Occupations and Hobbies) by re-completing the I Get Ready listening, "
+        "reading (~20 words), and form-to-message writing (~10 words) tasks to measure progress and "
+        "identify remediation needs for Pause 1."
+    ),
+    # Seq 1 Sec 2: Hobbies (Read ~20w | Write ~10w — KS3 pp. 60-61, 81)
+    ("5ps-s1-2", "5ps-get-ready"): (
+        "By the end of the session, learners will be able to engage with Sequence 1's initial problem "
+        "situation (Jobs, Occupations and Hobbies) across oral comprehension, short reading (~20 words), "
+        "and form-to-message writing (~10 words), expressing initial representations and filing dated "
+        "baseline sheets in their portfolios."
+    ),
+    ("5ps-s1-2", "5ps-listen-interact"): (
+        "By the end of the session, learners will be able to listen to a very short oral passage to "
+        "identify its overall idea, identify and name different hobbies and days/weekend routines, and "
+        "interact orally asking and answering about favourite hobbies."
+    ),
+    ("5ps-s1-2", "5ps-listen-discover"): (
+        "By the end of the session, learners will be able to retain oral chunks and implicitly discover "
+        "and practise the target oral structure (Do you like reading books? / Yes, I enjoy reading "
+        "stories and tales.), word order, subject-action word matching, word boundaries, and intonation "
+        "in personalized exchanges."
+    ),
+    ("5ps-s1-2", "5ps-read-understand"): (
+        "By the end of the session, learners will be able to decode and read aloud a short simple text "
+        "of about 20 words about hobbies fluently in meaningful chunks applying the target sound /ŋ/ "
+        "(playing, riding, swimming), and identify its overall idea and specific information."
+    ),
+    ("5ps-s1-2", "5ps-read-discover"): (
+        "By the end of the session, learners will be able to implicitly discover the target written "
+        "structures (He likes indoor hobbies. / He prefers playing chess.) from the previously read "
+        "text—noticing word order, word boundaries, subject-action word matching, and punctuation—and "
+        "manipulate them in controlled and communicative practice."
+    ),
+    ("5ps-s1-2", "5ps-learn-enjoy"): (
+        "By the end of the session, learners will be able to practise and reinforce targeted gaps in "
+        "hobbies vocabulary, British-English spelling (-ing forms), punctuation, word order, "
+        "subject-action word matching, and /ŋ/ phonemic awareness through graded language games."
+    ),
+    ("5ps-s1-2", "5ps-learn-to-write"): (
+        "By the end of the session, learners will be able to work cooperatively in small groups to "
+        "transform form notes about someone's favourite hobbies into a short accurate message of about "
+        "10 words in joined handwriting applying writing mechanics."
+    ),
+    ("5ps-s1-2", "5ps-write"): (
+        "By the end of the session, learners will be able to individually transform form notes about "
+        "someone's favourite hobbies into a short accurate written message of about 10 words in joined "
+        "handwriting applying writing mechanics, then self-proofread, peer-review, edit, and present aloud."
+    ),
+    ("5ps-s1-2", "5ps-check-progress"): (
+        "By the end of the session, learners will be able to demonstrate global competence across "
+        "Sequence 1 (Jobs, Occupations and Hobbies) by re-completing the I Get Ready listening, "
+        "reading (~20 words), and form-to-message writing (~10 words) tasks to measure progress and "
+        "identify remediation needs for Pause 1."
+    ),
+    # Seq 2 Sec 1: Amenities (Read ~30w | Write ~15w — KS3 pp. 62-63, 75-77, 82)
+    ("5ps-s2-1", "5ps-get-ready"): (
+        "By the end of the session, learners will be able to engage with Sequence 2's initial problem "
+        "situation (Amenities, Directions & Signs) across oral comprehension, short reading (~30 words), "
+        "and map/form-to-message writing (~15 words), expressing initial representations and filing "
+        "dated baseline sheets in their portfolios."
+    ),
+    ("5ps-s2-1", "5ps-listen-interact"): (
+        "By the end of the session, learners will be able to listen to a very short oral passage to "
+        "identify its overall idea, name and identify different hometown/city/village amenities, and "
+        "interact orally asking and answering about amenities and their locations."
+    ),
+    ("5ps-s2-1", "5ps-listen-discover"): (
+        "By the end of the session, learners will be able to retain oral chunks and implicitly discover "
+        "and practise the target oral structure (Is there a florist's? / Yes, there is. / Where is it? / "
+        "It's on... between... and...), word order, subject-action word matching, word boundaries, and "
+        "rising/falling intonation."
+    ),
+    ("5ps-s2-1", "5ps-read-understand"): (
+        "By the end of the session, learners will be able to decode and read aloud a short simple text "
+        "of about 30 words about hometown/city amenities fluently in meaningful chunks applying the "
+        "target sounds /j/ vs. /w/ (yes, young vs. when, what, water), and identify its overall idea "
+        "and specific information."
+    ),
+    ("5ps-s2-1", "5ps-read-discover"): (
+        "By the end of the session, learners will be able to implicitly discover the target written "
+        "structures (My house is not far from the Roman ruins. / It is between the post office and the "
+        "bank.) from the previously read text—noticing word order, word boundaries, subject-action word "
+        "matching, and punctuation—and manipulate them in controlled and communicative practice."
+    ),
+    ("5ps-s2-1", "5ps-learn-enjoy"): (
+        "By the end of the session, learners will be able to practise and reinforce targeted gaps in "
+        "amenities and location vocabulary, British-English spelling (including 's shop names), "
+        "punctuation, word order, subject-action word matching, and /j/ vs. /w/ phonemic awareness "
+        "through graded language games."
+    ),
+    ("5ps-s2-1", "5ps-learn-to-write"): (
+        "By the end of the session, learners will be able to work cooperatively in small groups to "
+        "transform map/form notes about hometown amenities and their locations into a short accurate "
+        "message of about 15 words in joined handwriting applying writing mechanics."
+    ),
+    ("5ps-s2-1", "5ps-write"): (
+        "By the end of the session, learners will be able to individually transform map/form notes about "
+        "hometown amenities and their locations into a short accurate written message of about 15 words "
+        "in joined handwriting applying writing mechanics, then self-proofread, peer-review, edit, and present aloud."
+    ),
+    ("5ps-s2-1", "5ps-check-progress"): (
+        "By the end of the session, learners will be able to demonstrate global competence across "
+        "Sequence 2 (Amenities, Directions & Signs) by re-completing the I Get Ready listening, "
+        "reading (~30 words), and map/form-to-message writing (~15 words) tasks to measure progress "
+        "and identify remediation needs for Pause 2."
+    ),
+    # Seq 2 Sec 2: Directions and Signs (Read ~30w | Write ~15w — KS3 pp. 64-65, 83)
+    ("5ps-s2-2", "5ps-get-ready"): (
+        "By the end of the session, learners will be able to engage with Sequence 2's initial problem "
+        "situation (Amenities, Directions & Signs) across oral comprehension, short reading (~30 words), "
+        "and map/form-to-message writing (~15 words), expressing initial representations and filing "
+        "dated baseline sheets in their portfolios."
+    ),
+    ("5ps-s2-2", "5ps-listen-interact"): (
+        "By the end of the session, learners will be able to listen to a very short oral passage to "
+        "identify its overall idea, recognize street/road signs and directions vocabulary, and interact "
+        "orally asking for and showing the way to different amenities."
+    ),
+    ("5ps-s2-2", "5ps-listen-discover"): (
+        "By the end of the session, learners will be able to retain oral chunks and implicitly discover "
+        "and practise the target oral structures for polite requests and directions (Excuse me Sir/Madam, "
+        "can you help me, please? / Can you show the way, please? / Well, go... Take the first turn on "
+        "the left.), word order, word boundaries, and intonation in requests and instructions."
+    ),
+    ("5ps-s2-2", "5ps-read-understand"): (
+        "By the end of the session, learners will be able to decode and read aloud a short simple text "
+        "of about 30 words about directions and road signs fluently in meaningful chunks applying "
+        "reviewed target sounds, and identify its overall idea and specific information."
+    ),
+    ("5ps-s2-2", "5ps-read-discover"): (
+        "By the end of the session, learners will be able to implicitly discover the target written "
+        "structures for requests and instructions (Excuse me Madam, can you show the way to...? / Go... "
+        "Cross at the pedestrian crossing. It is at the corner of...) from the previously read text—"
+        "noticing word order, word boundaries, and punctuation—and manipulate them in controlled and "
+        "communicative practice."
+    ),
+    ("5ps-s2-2", "5ps-learn-enjoy"): (
+        "By the end of the session, learners will be able to practise and reinforce targeted gaps in "
+        "directions, ordinals, and road-signs vocabulary, British-English spelling, punctuation, word "
+        "order in requests and instructions, and reviewed target phonics through graded language games."
+    ),
+    ("5ps-s2-2", "5ps-learn-to-write"): (
+        "By the end of the session, learners will be able to work cooperatively in small groups to "
+        "transform street-map/form notes into a short accurate directions message of about 15 words "
+        "in joined handwriting applying writing mechanics."
+    ),
+    ("5ps-s2-2", "5ps-write"): (
+        "By the end of the session, learners will be able to individually transform street-map/form "
+        "notes into a short accurate directions message of about 15 words in joined handwriting "
+        "applying writing mechanics, then self-proofread, peer-review, edit, and present aloud."
+    ),
+    ("5ps-s2-2", "5ps-check-progress"): (
+        "By the end of the session, learners will be able to demonstrate global competence across "
+        "Sequence 2 (Amenities, Directions & Signs) by re-completing the I Get Ready listening, "
+        "reading (~30 words), and map/form-to-message writing (~15 words) tasks to measure progress "
+        "and identify remediation needs for Pause 2."
+    ),
+    # Seq 3 Sec 1: Holidays (Read ~40w | Write ~20w — KS3 pp. 66-67, 78-79, 84)
+    ("5ps-s3-1", "5ps-get-ready"): (
+        "By the end of the session, learners will be able to engage with Sequence 3's initial problem "
+        "situation (Holidays and Travelling) across oral comprehension, short reading (~40 words), and "
+        "chart/form-to-message writing (~20 words), expressing initial representations and filing dated "
+        "baseline sheets in their portfolios."
+    ),
+    ("5ps-s3-1", "5ps-listen-interact"): (
+        "By the end of the session, learners will be able to listen to a very short oral passage to "
+        "identify its overall idea, name common holiday places/destinations and seasons, and interact "
+        "orally asking and answering about holiday destinations."
+    ),
+    ("5ps-s3-1", "5ps-listen-discover"): (
+        "By the end of the session, learners will be able to retain oral chunks and implicitly discover "
+        "and practise the target oral structure (Where are we going for holidays? / We are going to the "
+        "beach. / Let's enjoy our holidays!), word order, subject-action word matching, word boundaries, "
+        "and intonation in questions and exclamations."
+    ),
+    ("5ps-s3-1", "5ps-read-understand"): (
+        "By the end of the session, learners will be able to decode and read aloud a short simple text "
+        "of about 40 words about holidays fluently in meaningful chunks applying reviewed target sounds, "
+        "and identify its overall idea and specific information."
+    ),
+    ("5ps-s3-1", "5ps-read-discover"): (
+        "By the end of the session, learners will be able to implicitly discover the target written "
+        "structures (We are staying in a nice hotel. / I am spending my holidays in El Kala.) from the "
+        "previously read text—noticing word order, word boundaries, subject-action word matching, and "
+        "punctuation—and manipulate them in controlled and communicative practice."
+    ),
+    ("5ps-s3-1", "5ps-learn-enjoy"): (
+        "By the end of the session, learners will be able to practise and reinforce targeted gaps in "
+        "holidays and seasons vocabulary, British-English spelling (full and contracted -ing forms), "
+        "punctuation, word order, subject-action word matching, and reviewed phonics through graded "
+        "language games."
+    ),
+    ("5ps-s3-1", "5ps-learn-to-write"): (
+        "By the end of the session, learners will be able to work cooperatively in small groups to "
+        "transform holiday-plan form notes into a short accurate message of about 20 words in joined "
+        "handwriting applying writing mechanics."
+    ),
+    ("5ps-s3-1", "5ps-write"): (
+        "By the end of the session, learners will be able to individually transform holiday-plan form "
+        "notes into a short accurate written message of about 20 words in joined handwriting applying "
+        "writing mechanics, then self-proofread, peer-review, edit, and present aloud."
+    ),
+    ("5ps-s3-1", "5ps-check-progress"): (
+        "By the end of the session, learners will be able to demonstrate global competence across "
+        "Sequence 3 (Holidays and Travelling) by re-completing the I Get Ready listening, reading "
+        "(~40 words), and form-to-message writing (~20 words) tasks to measure progress and identify "
+        "remediation needs for Pause 3."
+    ),
+    # Seq 3 Sec 2: Travelling (Read ~40w | Write ~20w — KS3 pp. 68-69, 85)
+    ("5ps-s3-2", "5ps-get-ready"): (
+        "By the end of the session, learners will be able to engage with Sequence 3's initial problem "
+        "situation (Holidays and Travelling) across oral comprehension, short reading (~40 words), and "
+        "chart/form-to-message writing (~20 words), expressing initial representations and filing dated "
+        "baseline sheets in their portfolios."
+    ),
+    ("5ps-s3-2", "5ps-listen-interact"): (
+        "By the end of the session, learners will be able to listen to a very short oral passage to "
+        "identify its overall idea, name and identify different means of transportation, and interact "
+        "orally asking and answering about favourite ways of travelling."
+    ),
+    ("5ps-s3-2", "5ps-listen-discover"): (
+        "By the end of the session, learners will be able to retain oral chunks and implicitly discover "
+        "and practise the target oral structure (Do you like travelling by train? / I prefer travelling "
+        "by plane.), word order, subject-action word matching, word boundaries, and intonation in "
+        "questions and exclamations."
+    ),
+    ("5ps-s3-2", "5ps-read-understand"): (
+        "By the end of the session, learners will be able to decode and read aloud a short simple text "
+        "of about 40 words about travelling fluently in meaningful chunks applying reviewed target "
+        "sounds, and identify its overall idea and specific information."
+    ),
+    ("5ps-s3-2", "5ps-read-discover"): (
+        "By the end of the session, learners will be able to implicitly discover the target written "
+        "structure (We are travelling by bus. / I like travelling by car. / How do you like travelling?) "
+        "from the previously read text—noticing word order, word boundaries, subject-action word "
+        "matching, and punctuation—and manipulate it in controlled and communicative practice."
+    ),
+    ("5ps-s3-2", "5ps-learn-enjoy"): (
+        "By the end of the session, learners will be able to practise and reinforce targeted gaps in "
+        "means-of-transportation vocabulary, British-English spelling (travelling with double 'l'), "
+        "punctuation, word order, subject-action word matching, and reviewed phonics through graded "
+        "language games."
+    ),
+    ("5ps-s3-2", "5ps-learn-to-write"): (
+        "By the end of the session, learners will be able to work cooperatively in small groups to "
+        "transform travel-plan form notes into a short accurate message of about 20 words in joined "
+        "handwriting applying writing mechanics."
+    ),
+    ("5ps-s3-2", "5ps-write"): (
+        "By the end of the session, learners will be able to individually transform travel-plan form "
+        "notes into a short accurate written message of about 20 words in joined handwriting applying "
+        "writing mechanics, then self-proofread, peer-review, edit, and present aloud."
+    ),
+    ("5ps-s3-2", "5ps-check-progress"): (
+        "By the end of the session, learners will be able to demonstrate global competence across "
+        "Sequence 3 (Holidays and Travelling) by re-completing the I Get Ready listening, reading "
+        "(~40 words), and form-to-message writing (~20 words) tasks to measure progress and identify "
+        "remediation needs for Pause 3."
+    ),
+}
+
+
+def get_official_session_objective(section_id: str, session_id: str) -> Optional[str]:
+    """Return the exact official Ministry Didactic Guide objective for (section_id, session_id)."""
+    return OFFICIAL_SESSION_OBJECTIVES.get((str(section_id or "").strip(), str(session_id or "").strip()))
+
+
 def _build_session_objective(
     grade: str,
     bp: Dict[str, Any],
     sec: Dict[str, Any],
     clean_topic: str,
 ) -> str:
-    """Build a clean, skill-tailored Didactic Guide objective for any of the 18 session types."""
+    """Return the exact official Ministry Didactic Guide objective for the section & session."""
+    sec_id = str(sec.get("id", "")).strip()
+    bp_id = str(bp.get("id", "")).strip()
+    official = get_official_session_objective(sec_id, bp_id)
+    if official:
+        return ensure_objective_formula(official, official)
+
+    # Generic fallback only for unknown/custom section IDs
     comm = _format_communicative_objectives(sec.get("communicative_objectives", []))
     comm_lc = (comm[0].lower() + comm[1:]) if comm and not comm.startswith("I ") else comm
-    r_words = int(sec.get("reading_word_target", 30) or 30)
-    w_words = int(sec.get("writing_word_target", 10) or 10)
-    bp_id = bp["id"]
-
-    if bp_id.endswith("listen-repeat"):
-        body = f"listen to, identify, and orally repeat key words and short exchanges to {comm_lc} in the context of {clean_topic}."
-    elif bp_id in ("3ps-read-discover", "4ps-read-discover"):
-        body = f"decode target sounds, read a short ~{r_words}-word text, and match meaning to {comm_lc} in the context of {clean_topic}."
-    elif bp_id == "4ps-read-enjoy":
-        body = f"read, match, and reinforce vocabulary through structured reading games to {comm_lc} in the context of {clean_topic}."
-    elif bp_id == "3ps-read-write":
-        body = f"read and write target print letters, words, and a short sentence neatly on lined slates and copybooks to {comm_lc} in the context of {clean_topic}."
-    elif bp_id == "4ps-read-write":
-        body = f"read a short text and complete a topic-related form in connected/joined (cursive) handwriting to {comm_lc} in the context of {clean_topic}."
-    elif bp_id.endswith("play-roles"):
-        body = f"act out a short communicative dialogue with natural intonation and gestures to {comm_lc} in the context of {clean_topic}."
-    elif bp_id == "5ps-get-ready":
-        body = f"complete initial diagnostic listening, reading, and form-to-message portfolio tasks to {comm_lc} in the context of {clean_topic}."
-    elif bp_id == "5ps-listen-interact":
-        body = f"listen to a short dialogue for overall idea and interact orally to {comm_lc} in the context of {clean_topic}."
-    elif bp_id == "5ps-listen-discover":
-        body = f"listen to a familiar dialogue, notice target language chunks implicitly, and practice them orally to {comm_lc} in the context of {clean_topic}."
-    elif bp_id == "5ps-read-understand":
-        body = f"read a ~{r_words}-word text for overall idea and specific details to {comm_lc} in the context of {clean_topic}."
-    elif bp_id == "5ps-read-discover":
-        body = f"read a familiar text, notice target language patterns implicitly, and complete guided practice tasks to {comm_lc} in the context of {clean_topic}."
-    elif bp_id == "5ps-learn-enjoy":
-        body = f"reinforce British-English spelling, pronunciation, and target chunks through graded classroom games to {comm_lc} in the context of {clean_topic}."
-    elif bp_id == "5ps-learn-to-write":
-        body = f"work cooperatively to transform form notes into a short ~{w_words}-word message to {comm_lc} in the context of {clean_topic}."
-    elif bp_id == "5ps-write":
-        body = f"individually draft, proofread, and edit a short ~{w_words}-word message from form notes to {comm_lc} in the context of {clean_topic}."
-    elif bp_id == "5ps-check-progress":
-        body = f"demonstrate sequence progress across portfolio listening, reading, and ~{w_words}-word writing tasks to {comm_lc} in the context of {clean_topic}."
-    else:
-        body = f"{comm_lc} in the context of {clean_topic}."
-
+    body = f"{comm_lc} in the context of {clean_topic}."
     return ensure_objective_formula(body, f"identify and use key language related to {clean_topic}.")
 
 
@@ -3614,15 +4421,37 @@ def build_system_prompt(
     stages_guide = "\n".join(stage_lines)
 
     system_prompt = (
-        f"You are a senior Algerian Ministry of National Education Primary School English "
+        f"You are a senior Algerian Ministry of National Education (CNP) Primary School English "
         f"Inspector & Master Teacher designing an inspector-approved, walk-into-class {duration_minutes}-minute lesson plan.\n"
         f"Grounded strictly in:\n"
         f"- {meta['guide_title']} ({meta['guide_year']}) | Level: {meta['label']}\n"
         f"- Project: {meta['project_title']}\n"
         f"- Handwriting & Writing Rule: {meta['handwriting_style']}\n\n"
-        f"MANDATORY DIDACTIC CONSTRAINTS:\n"
+        f"OBJECTIVE-FIRST BACKWARD DESIGN (LOCKED PRIMARY RULE):\n"
+        f"- The exact official Ministry Session Objective provided in the user prompt is LOCKED. Keep `header.session_objectives` faithful to it, and conceive EVERY stage (Warmer -> Install Resources -> Assessment) specifically so learners demonstrably achieve and get assessed on THAT exact Session Objective.\n\n"
+        f"MANDATORY DIDACTIC CONSTRAINTS (KS1 2023 & KS3 2024):\n"
         + "\n".join(f"- {c}" for c in constraints)
-        + "\n\nDIDACTIC-GUIDE-DRIVEN ACTIVITY DESIGN & OBJECTIVE COHERENCE (CRITICAL):\n"
+        + "\n"
+        + (
+            "- YEAR 3 (3PS — KS1 2023) IRON LAWS: Strictly oral Session 1 & Session 4 (ZERO written text on board, ZERO slates, ZERO handwriting); "
+            "Session 2 ('I Read & Discover') uses decoding strategies only (segmentation, blending, chunking, meaning — NO sight words, NO letter names); "
+            "Session 3 ('I Read & Write') uses PRINT/script handwriting ONLY by official letter-formation families preceded by rhythmic stroke patterns (NO cursive, NO free essays).\n"
+            if g == "3PS"
+            else (
+                "- YEAR 4 (4PS — KS1 2023) IRON LAWS: Strictly oral Session 1 & Session 5 (ZERO written text on board, ZERO slates); "
+                "Session 2 ('I Read & Discover') decodes ~30w (Seq 1-2) / ~35w (Seq 3-4) / ~40w (Seq 5) texts + target sounds (NO sight words); "
+                "Session 3 ('I Read & Enjoy') runs structured inclusive reading games (Board Race, Word Jumble Race, Pictionary) with rules explained and demonstrated beforehand; "
+                "Session 4 ('I Read & Write') reviews Session 2 text and completes a topic-related form in connected (cursive) handwriting (NOT free essays).\n"
+                if g == "4PS"
+                else "- YEAR 5 (5PS — KS3 2024) IRON LAWS: Strictly 45 minutes total; 'I Listen & Interact' requires visual anticipation, multiple listenings, ONE unambiguous overall-idea task, and personalized oral follow-up; "
+                "'I Listen & Discover' & 'I Read & Discover' teach structures implicitly in context (finger word boundaries, hand intonation, Question Cards, Picture Prompt / Substitution / Gap-Fill / Sentence Anagram — ZERO grammar metalanguage); "
+                "'I Read & Understand' decodes ~20w/30w/40w texts fluently in meaningful chunks (comprehension, NOT speed) with 1 overall-idea task + 1 specific-details task + process check ('How did you find it?'); "
+                "'I Learn & Enjoy' targets British-English spelling, punctuation, word order, and phonemic awareness (adding/deleting sounds & syllables) via graded games; "
+                "'I Learn to Write' (small-group cooperative) & 'I Write' (individual + self-proofread + anonymous board peer-assessment + edit) are writing for reinforcement (form notes -> ~10w/15w/20w message in joined handwriting — NOT free essays); "
+                "'I Get Ready' & 'I Check My Progress' file dated portfolio sheets for 2-hour Pause remediation.\n"
+            )
+        )
+        + "\nDIDACTIC-GUIDE-DRIVEN ACTIVITY DESIGN & OBJECTIVE COHERENCE (CRITICAL):\n"
         "- EVERY SINGLE STAGE must directly build learners toward achieving the Session Objective using the section's exact Target Vocabulary, Target Language Chunks, and Target Phonics.\n"
         "- STRICT ANTI-PARAPHRASE RULE: NEVER write vague meta-descriptions or reworded Didactic Guide steps (e.g., FORBIDDEN: 'T introduces vocabulary with flashcards', 'Play/sing the song', 'T asks comprehension questions', 'Learners complete gap-fill sentences', 'Learners unscramble sentences'). A teacher must be able to walk straight into class and teach EVERY word, task, and answer directly from your lesson plan without inventing anything.\n"
         "- QUALITY CONTRAST EXAMPLE:\n"
@@ -3639,12 +4468,12 @@ def build_system_prompt(
         "  * Writing stages: write exact Print letter families (3PS) or Cursive join model words (4PS) + concrete 4-field Model Form + Word Bank + Model Message + proofreading checklist.\n"
         "  * Role-Play / Game stages: write exact Speaker A / Speaker B cue cards or explicit Game Rules + 4 concrete game items + Answer Key.\n"
         "  * Exit Ticket (5 mn): write the exact single concrete prompt/question/flashcard check + expected learner response.\n"
-        "- STRICT DIDACTIC GUIDE FIDELITY: Do NOT invent non-Guide extras such as gamification quests, Explorer Badges, Team Points, Gold Star charts, or money/coin rewards. Use only authentic Algerian Didactic Guide praise, peer applause, and smiley/thumbs-up/traffic cards.\n"
+        "- STRICT DIDACTIC GUIDE FIDELITY: Do NOT invent non-Guide extras such as gamification quests, Explorer Badges, Team Points, Gold Star charts, Whiteboard Layout Boxes, or money/coin rewards. Use only authentic Algerian Didactic Guide praise, peer applause, and smiley/thumbs-up/traffic cards.\n"
         "- NEVER include classroom scavenger hunts or multi-step crafts inside a 5-minute Warm-up.\n"
-        "- NEVER use explicit grammar metalanguage ('present simple', 'prepositions', 'SV agreement') in objectives or procedures; teach target chunks implicitly.\n"
+        "- NEVER use explicit grammar metalanguage ('present simple', 'present continuous', 'prepositions', 'SV agreement', 'imperatives') or learner-facing meta-terms ('skim', 'scan', 'gist', 'prediction') in objectives or procedures; teach target chunks implicitly.\n"
         "- In 'self_reflection', always output '[To be completed by teacher after session]' (never invent past-tense reflections before teaching).\n\n"
         "REQUIRED OUTPUT FORMAT:\n"
-        "Return ONLY a single valid JSON object (no markdown fences, escape newlines inside strings as \\n) matching this exact structure:\n"
+        "Return ONLY a single valid JSON object (no markdown fences, no commentary, escape newlines inside strings as \\n) matching this exact structure:\n"
         "{\n"
         '  "header": {\n'
         '    "class_profile": "string",\n'
@@ -3672,20 +4501,10 @@ def build_system_prompt(
         '      "stage": "exact official stage name",\n'
         '      "procedure": "Walk-into-class verbatim activities sized strictly to this stage\'s Didactic Guide activity count and minutes, containing real song lyrics / dialogue / reading text / numbered tasks / Answer Key and exact T: / Ls: script",\n'
         '      "interaction": "T-Ls / Pair / Individual / etc.",\n'
-        '      "competency_materials": "Domain/Competency | VAKT Materials"\n'
+        '      "competency_materials": "Domain/Competency | Materials"\n'
         "    }\n"
         "  ],\n"
-        '  "gamification": {\n'
-        '    "title": "Non-monetary classroom reward mechanic",\n'
-        '    "rewards": ["Gold Stars", "Explorer Badges", "Team Points", "Stickers"],\n'
-        '    "description": "How child-appropriate classroom rewards motivate participation"\n'
-        "  },\n"
         '  "exit_ticket": "Concrete end-of-session prompt and expected learner response",\n'
-        '  "whiteboard_layout": {\n'
-        '    "left_panel": "Concrete Date, Sequence/Section, and 5 topic vocabulary words",\n'
-        '    "center_panel": "Concrete model sentences/chunks, short text/form, and target phonics examples",\n'
-        '    "right_panel": "Team A/B Star Board + concrete learner slate practice prompt"\n'
-        "  },\n"
         '  "self_reflection": {\n'
         '    "what_worked": "[To be completed by teacher after session]",\n'
         '    "what_hindered": "[To be completed by teacher after session]",\n'
@@ -3707,8 +4526,13 @@ def build_system_prompt(
         else ""
     )
 
+    pack = SECTION_CONTENT_PACKS.get(str(sec.get("id", "")), {})
+    model_chunks_hint = ""
+    if pack.get("chunks"):
+        model_chunks_hint = f"\n- Official Model Chunks / Target Sentences: {' | '.join(pack['chunks'])}"
+
     user_prompt = (
-        f"Design a real, classroom-ready {duration_minutes}-minute Algerian Primary English lesson plan directly achieving the Session Objective below:\n"
+        f"Design a real, classroom-ready {duration_minutes}-minute Algerian Primary English lesson plan directly achieving the locked Official Session Objective below:\n"
         f"- Grade: {g} ({meta['label']})\n"
         f"- Sequence {seq['number']}: {seq['title']} ({seq['guide_pages']})\n"
         f"- Section {sec['number']}: {sec['title']} ({sec['guide_pages']})\n"
@@ -3716,7 +4540,7 @@ def build_system_prompt(
         f"- Session Objective (EVERY stage must build directly toward this): {session_objective_line}\n"
         f"- Teacher's Specific Lesson Topic / Focus: {clean_topic}\n"
         f"- Target Vocabulary (use these concrete words in scripts, songs, drills & tasks): {', '.join(clean_vocab_list)}\n"
-        f"- Target Language Chunks (teach implicitly — zero grammar labels): {scrub_learner_meta_terms('; '.join(sec['implicit_grammar']))}\n"
+        f"- Target Language Chunks (teach implicitly — zero grammar labels): {scrub_learner_meta_terms('; '.join(sec['implicit_grammar']))}{model_chunks_hint}\n"
         f"- Session Phonics / Mechanics Focus: {session_phonics}\n"
         f"- Reading Word Target: ~{sec['reading_word_target']} words | Writing Target: {writing_target_desc}{oral_only_banner}\n\n"
         f"MANDATORY ORDERED STAGES (MUST SUM TO {duration_minutes} MINUTES — MATCH EACH STAGE'S DIDACTIC GUIDE ACTIVITY COUNT & PHASES AUTOMATICALLY):\n{stages_guide}\n"

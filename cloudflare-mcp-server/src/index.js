@@ -29,10 +29,10 @@ const LEVEL_GUIDELINES = {
       "Print/script handwriting ONLY by letter formation families (lowercase then UPPERCASE). No cursive and no free paragraph writing.",
     rules: [
       "Every session totals exactly 60 minutes across its ordered stages.",
-      "No written text on the board during Session 1 (I Sing & Have Fun / I Listen & Repeat).",
+      "No written text on the board during Session 1 (I Sing & Have Fun / I Listen & Repeat) or Session 4 (I Play Roles).",
       "Phonemic awareness covers isolating, blending, and segmenting VC/CVC sounds only; NO sight words.",
       "Grammar is taught implicitly via formulaic chunks — never explicit grammar lectures.",
-      "Non-monetary classroom gamification only: Gold Stars, Explorer Badges, Team Points, Stickers.",
+      "Strictly follow the official Algerian Ministry Didactic Guide (praise, peer applause, smiley/thumbs-up/traffic cards — no invented gamification quests or monetary rewards).",
     ],
   },
   "4PS": {
@@ -48,7 +48,7 @@ const LEVEL_GUIDELINES = {
       "Session 3 (I Read & Enjoy) runs structured, inclusive reading games with rules demonstrated first.",
       "Session 4 (I Read & Write) focuses on completing a topic-related form in cursive after reviewing Session 2 text.",
       "Short texts scale from ~30 to ~40 words; NO sight-word memorization drills.",
-      "Non-monetary classroom gamification only: Gold Stars, Explorer Badges, Team Points, Stickers.",
+      "Strictly follow the official Algerian Ministry Didactic Guide (praise, peer applause, smiley/thumbs-up/traffic cards — no invented gamification quests or monetary rewards).",
     ],
   },
   "5PS": {
@@ -64,7 +64,7 @@ const LEVEL_GUIDELINES = {
       "Writing is 'writing for reinforcement' (form notes to short sentences), NOT free essay writing.",
       "Never use learner-facing meta-terms ('skim', 'scan', 'gist', 'prediction') when addressing learners.",
       "Grammar is discovered inductively and implicitly in context — never explicit rules or metalanguage.",
-      "Non-monetary classroom gamification only: Gold Stars, Explorer Badges, Team Points, Stickers.",
+      "Strictly follow the official Algerian Ministry Didactic Guide (praise, peer applause, smiley/thumbs-up/traffic cards — no invented gamification quests or monetary rewards).",
     ],
   },
 };
@@ -591,7 +591,12 @@ export function normalizePlan(rawPlan, args = {}, targetMinutes = null) {
           `Comprehend and interact using simple language related to ${topic}.`
       )
     ),
-    session_objectives: scrubMetaTerms(ensureObjectiveFormula(rawHeader.session_objectives, topic)),
+    session_objectives: scrubMetaTerms(
+      ensureObjectiveFormula(
+        rawHeader.session_objectives || args?.didactic_schema?.session_objective,
+        topic
+      )
+    ),
     subsidiary_objectives: scrubMetaTerms(
       String(
         rawHeader.subsidiary_objectives ||
@@ -604,13 +609,13 @@ export function normalizePlan(rawPlan, args = {}, targetMinutes = null) {
       )
     ),
     core_values:
-      "National Identity, National Conscience, Citizenship, Openness to the World",
+      "Citizenship & Openness to the World: S/he demonstrates respect towards others and communicates respectfully with peers.",
     cross_curricular_competencies:
       "Intellectual, Methodological, Communicative, Personal and Social",
     teaching_materials: sanitizeNonMonetary(
       String(
         rawHeader.teaching_materials ||
-          `Flashcards (${topic}), realia, audio/song, whiteboard, slates, Gold Stars & Explorer Badges`
+          `Flashcards (${topic}), realia, audio/song, whiteboard, slates, copybooks`
       )
     ),
     anticipated_problems: scrubMetaTerms(
@@ -736,12 +741,14 @@ function buildFallbackPrompts(args, expectedMinutes) {
   const grade = normalizeGrade(args.grade);
   const guide = LEVEL_GUIDELINES[grade];
   const topic = String(args.topic || "Primary English").trim();
+  const lockedObjective = String(args?.didactic_schema?.session_objective || "").trim();
   const sysPrompt =
     args.system_prompt ||
-    `You are an Algerian Primary English Didactic Designer. Return ONLY valid JSON for a ${expectedMinutes}-minute ${grade} (${guide.guide}) lesson plan. Handwriting rule: ${guide.handwriting} Automatically match the number of activities in each stage to the Algerian Didactic Guide and stage duration (1 focused activity for 5-mn warm-ups, exit tickets, or single-task stages; 1-2 for 8-12 mn stages; 2-3+ only for 15-30 mn multi-phase stages — NEVER force a fixed 3 activities in every step). Include verbatim Listening Script / Reading Text / Model Form + Answer Key and explicit 'T:' / 'Ls:' micro-interactions. Stick strictly to the official Algerian Ministry Didactic Guide: NO explicit grammar lectures, NO learner meta-terms (skim/scan/gist/prediction), NO invented gamification quests/badges/stars/money rewards.`;
+    `You are an Algerian Ministry of National Education (CNP) Primary English Inspector & Master Teacher. Return ONLY valid JSON for a ${expectedMinutes}-minute ${grade} (${guide.guide}) lesson plan. OBJECTIVE-FIRST RULE: Conceive every stage (Warmer -> Install Resources -> Assessment) specifically so learners achieve the exact official Session Objective. Handwriting rule: ${guide.handwriting} Automatically match the number of activities in each stage to the Algerian Didactic Guide and stage duration (1 focused activity for 5-mn warm-ups, exit tickets, or single-task stages; 1-2 for 8-12 mn stages; 2-3+ only for 15-30 mn multi-phase stages — NEVER force a fixed 3 activities in every step). Include verbatim Listening Script / Reading Text / Model Form + Answer Key and explicit 'T:' / 'Ls:' micro-interactions. Stick strictly to the official Algerian Ministry Didactic Guide: NO explicit grammar lectures, NO learner meta-terms (skim/scan/gist/prediction), NO invented gamification quests/badges/stars/whiteboard boxes/money rewards.`;
+  const objectiveLine = lockedObjective ? ` Locked Official Session Objective: "${lockedObjective}".` : "";
   const userPrompt =
     args.user_prompt ||
-    `Create a deeply detailed ${expectedMinutes}-minute ${grade} lesson plan for Sequence "${args.sequence || ""}", Section "${args.section || ""}", Session "${args.session || ""}", Topic "${topic}". Return valid JSON with keys: header, stages, exit_ticket, self_reflection.`;
+    `Create a deeply detailed ${expectedMinutes}-minute ${grade} lesson plan for Sequence "${args.sequence || ""}", Section "${args.section || ""}", Session "${args.session || ""}", Topic "${topic}".${objectiveLine} Return valid JSON with keys: header, stages, exit_ticket, self_reflection.`;
   return { sysPrompt, userPrompt };
 }
 

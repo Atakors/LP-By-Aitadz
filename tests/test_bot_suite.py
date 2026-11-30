@@ -1674,3 +1674,57 @@ def test_all_152_curriculum_combinations_meet_didactic_quality_standards():
                         assert "Pause Rubric:" in stages[3]["procedure"]
 
     assert total_checked == 152
+
+
+def test_official_session_objectives_catalog_and_gemma4_prompt_injection():
+    """Verify all 152 official per-session objectives are distinct, clean, and locked into Gemma 4 prompts."""
+    banned_meta = ("skimming", "scanning", "gist", "prediction", "present simple", "sv agreement")
+    checked = 0
+
+    for grade_key, tree in didactic_rules.CURRICULUM_TREE.items():
+        grade = grade_key.upper()
+        blueprints = didactic_rules.SESSION_BLUEPRINTS[grade]
+        for seq in tree["sequences"]:
+            for sec in seq["sections"]:
+                sec_objectives = set()
+                for bp in blueprints:
+                    checked += 1
+                    obj = didactic_rules.get_official_session_objective(sec["id"], bp["id"])
+                    assert obj, f"Missing official objective for ({sec['id']}, {bp['id']})"
+                    assert obj.startswith("By the end of the session, learners will be able to ")
+                    low = obj.lower()
+                    for bad in banned_meta:
+                        assert bad not in low, f"Banned meta term '{bad}' in ({sec['id']}, {bp['id']}): {obj}"
+                    sec_objectives.add(obj)
+
+                # Every session within a section must have its own distinct objective
+                assert len(sec_objectives) == len(blueprints), (
+                    f"Duplicate session objectives inside section {sec['id']}"
+                )
+
+    assert checked == 152
+
+    # Spot-check exact Didactic Guide fidelity across all 3 years
+    assert "i, j, l, t, u" in didactic_rules.get_official_session_objective("3ps-s1-1", "3ps-read-write")
+    assert "/ʌ/ spelt 'u'" in didactic_rules.get_official_session_objective("3ps-s2-2", "3ps-read-discover")
+    assert "about 35 words" in didactic_rules.get_official_session_objective("4ps-s4-2", "4ps-read-discover")
+    assert "/θ/" in didactic_rules.get_official_session_objective("4ps-s4-2", "4ps-read-discover")
+    assert "connected (cursive) handwriting" in didactic_rules.get_official_session_objective("4ps-s2-1", "4ps-read-write")
+    assert "/j/ vs. /w/" in didactic_rules.get_official_session_objective("5ps-s2-1", "5ps-read-understand")
+    assert "about 20 words" in didactic_rules.get_official_session_objective("5ps-s3-2", "5ps-write")
+
+    # Verify Gemma 4 Master Prompt embeds locked objective + Iron Laws + clean JSON schema (no gamification/whiteboard bloat)
+    sys_p, usr_p = didactic_rules.build_system_prompt(
+        "5PS", "5ps-seq-2", "5ps-s2-1", "5ps-read-understand", "Town Amenities"
+    )
+    assert "OBJECTIVE-FIRST BACKWARD DESIGN" in sys_p
+    assert "YEAR 5 (5PS — KS3 2024) IRON LAWS" in sys_p
+    assert '"whiteboard_layout":' not in sys_p
+    assert '"gamification":' not in sys_p
+    expected_obj = didactic_rules.get_official_session_objective("5ps-s2-1", "5ps-read-understand")
+    assert expected_obj in usr_p
+
+    # Verify MCP client forwards locked session_objective in didactic_schema
+    client = CloudflareMCPClient(portal_url="https://example.workers.dev/mcp")
+    mcp_args = client._build_mcp_arguments("5PS", "5ps-seq-2", "5ps-s2-1", "5ps-read-understand", "Town Amenities")
+    assert mcp_args["didactic_schema"]["session_objective"] == expected_obj

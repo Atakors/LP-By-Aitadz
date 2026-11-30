@@ -38,6 +38,7 @@ except ImportError:
 from didactic_rules import (
     build_system_prompt,
     get_grade_meta,
+    get_official_session_objective,
     get_section_by_id,
     get_sequence_by_id,
     get_session_blueprint,
@@ -240,6 +241,7 @@ class CloudflareMCPClient:
             "system_prompt": system_prompt,
             "user_prompt": user_prompt,
             "didactic_schema": {
+                "session_objective": get_official_session_objective(sec["id"], bp["id"]) or "",
                 "reading_word_target": sec["reading_word_target"],
                 "writing_word_target": sec["writing_word_target"],
                 "phonics_target": sec["phonics_target"],

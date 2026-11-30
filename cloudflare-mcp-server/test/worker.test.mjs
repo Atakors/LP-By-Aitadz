@@ -269,3 +269,53 @@ test("extractJsonObject repairs unescaped newlines inside LLM JSON strings", asy
   assert.ok(parsed);
   assert.ok(parsed.stages[0].procedure.includes("Sunday, Monday!"));
 });
+
+test("tools/call generate_lesson_plan preserves didactic_schema.session_objective in prompt and fallback", async () => {
+  const authHeaders = {
+    "CF-Access-Client-Id": TEST_ENV.CF_ACCESS_CLIENT_ID,
+    "CF-Access-Client-Secret": TEST_ENV.CF_ACCESS_CLIENT_SECRET,
+  };
+  const lockedObj =
+    "By the end of the session, learners will be able to write Print lowercase Family 1 ('l' family: i, j, l, t, u) accurately.";
+
+  let capturedUserPrompt = "";
+  const mockEnv = {
+    ...TEST_ENV,
+    AI: {
+      async run(_model, input) {
+        capturedUserPrompt = input.messages[1].content;
+        return { response: '{"stages": []}' };
+      },
+    },
+  };
+
+  const res = await worker.fetch(
+    makeMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: "locked-obj-3ps",
+        method: "tools/call",
+        params: {
+          name: "generate_lesson_plan",
+          arguments: {
+            grade: "3PS",
+            sequence: "Sequence 1: Family & Friends",
+            section: "Section 1: Family",
+            session: "Session 3: I Read & Write",
+            topic: "Family",
+            didactic_schema: {
+              session_objective: lockedObj,
+              phonics_target: "Print lowercase Family 1: i, j, l, t, u",
+            },
+          },
+        },
+      },
+      authHeaders
+    ),
+    mockEnv
+  );
+  assert.equal(res.status, 200);
+  assert.ok(capturedUserPrompt.includes(lockedObj));
+  const body = await res.json();
+  assert.equal(body.result.structuredContent.header.session_objectives, lockedObj);
+});
