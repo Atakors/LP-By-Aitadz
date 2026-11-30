@@ -16,6 +16,8 @@ endpoints, with strict schema normalization via didactic_rules.py.
 from __future__ import annotations
 
 import asyncio
+import base64
+import io
 import json
 import logging
 import os
@@ -24,6 +26,7 @@ import uuid
 from typing import Any, Dict, Optional
 
 import httpx
+from PIL import Image, ImageOps
 
 try:
     from mcp import ClientSession
@@ -99,8 +102,8 @@ def extract_json_payload(raw_text: Any) -> Optional[Dict[str, Any]]:
     chat completion envelopes (`choices[0].message.content`).
     """
     if isinstance(raw_text, dict):
-        # 1. Direct lesson-plan payload
-        if any(k in raw_text for k in ("header", "stages", "whiteboard_layout")):
+        # 1. Direct lesson-plan or extracted-document payload
+        if any(k in raw_text for k in ("header", "stages", "whiteboard_layout", "blocks")):
             return raw_text
 
         # 2. MCP JSON-RPC 2.0 envelope: {"jsonrpc": "2.0", "result": {...}}
@@ -436,3 +439,128 @@ class CloudflareMCPClient:
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             return pool.submit(asyncio.run, coro).result()
+
+    async def extract_document_from_image(
+        self,
+        image_bytes: bytes,
+        filename: str = "image.png",
+        http_client: Optional[httpx.AsyncClient] = None,
+    ) -> Dict[str, Any]:
+        """
+        Send a PNG/JPEG image to the Cloudflare MCP Worker's Gemma 4 Vision tool
+        (`extract_document_from_image`) and return normalized editable document JSON.
+        """
+        data_uri = prepare_image_data_uri(image_bytes, filename=filename)
+        self.last_diagnostic = ""
+        raw_doc: Optional[Dict[str, Any]] = None
+
+        if self.is_configured():
+            headers = self.get_auth_headers()
+            payload = {
+                "jsonrpc": "2.0",
+                "id": str(uuid.uuid4()),
+                "method": "tools/call",
+                "params": {
+                    "name": "extract_document_from_image",
+                    "arguments": {
+                        "image_data_uri": data_uri,
+                        "filename": filename,
+                    },
+                },
+            }
+            try:
+                if http_client is not None:
+                    response = await http_client.post(self.portal_url, headers=headers, json=payload)
+                else:
+                    async with httpx.AsyncClient(timeout=self.timeout) as client:
+                        response = await client.post(self.portal_url, headers=headers, json=payload)
+                response.raise_for_status()
+                try:
+                    raw_doc = extract_json_payload(response.json())
+                except ValueError:
+                    raw_doc = extract_json_payload(response.text)
+                if raw_doc is None:
+                    self.last_diagnostic = "Vision MCP returned empty/unparseable payload"
+            except Exception as exc:
+                self.last_diagnostic = f"Vision MCP call error: {type(exc).__name__}: {exc}"
+                logger.warning("Cloudflare Vision MCP call failed (%s); falling back to image-embed DOCX.", exc)
+        else:
+            self.last_diagnostic = "CLOUDFLARE_MCP_PORTAL_URL not configured"
+
+        if isinstance(raw_doc, dict) and raw_doc.get("_source") == "fallback":
+            model_name = raw_doc.get("_model", "unknown")
+            ai_err = raw_doc.get("_ai_error", "no details")
+            self.last_diagnostic = f"Vision fallback ({model_name}): {ai_err}"
+            raw_doc = None
+        elif isinstance(raw_doc, dict):
+            self.last_diagnostic = f"ok ({raw_doc.get('_source', 'mcp')} / {raw_doc.get('_model', 'default')})"
+
+        if not isinstance(raw_doc, dict):
+            return {
+                "title": "",
+                "subtitle": "",
+                "language": "auto",
+                "direction": "ltr",
+                "filename": filename,
+                "blocks": [],
+                "_source": "fallback",
+            }
+        return raw_doc
+
+    def extract_document_from_image_sync(
+        self,
+        image_bytes: bytes,
+        filename: str = "image.png",
+    ) -> Dict[str, Any]:
+        """Synchronous wrapper for PNG/Image -> editable document JSON extraction."""
+        coro = self.extract_document_from_image(image_bytes, filename=filename)
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return asyncio.run(coro)
+
+        import concurrent.futures
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            return pool.submit(asyncio.run, coro).result()
+
+
+def prepare_image_data_uri(
+    image_bytes: bytes,
+    filename: str = "image.png",
+    max_dim: int = 1600,
+) -> str:
+    """
+    Normalize a PNG/JPEG/WEBP image (EXIF orientation, white background for RGBA,
+    smart resize <= max_dim) and encode it as a compact base64 data URI for Gemma 4 Vision.
+    """
+    if not image_bytes:
+        raise ValueError("Empty image payload.")
+
+    with Image.open(io.BytesIO(image_bytes)) as img:
+        img = ImageOps.exif_transpose(img)
+        if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+            rgba = img.convert("RGBA")
+            bg = Image.new("RGB", rgba.size, (255, 255, 255))
+            bg.paste(rgba, mask=rgba.split()[-1])
+            rgb = bg
+        else:
+            rgb = img.convert("RGB")
+
+        w, h = rgb.size
+        longest = max(w, h)
+        if longest > max_dim and longest > 0:
+            scale = max_dim / float(longest)
+            rgb = rgb.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.LANCZOS)
+
+        png_buf = io.BytesIO()
+        rgb.save(png_buf, format="PNG", optimize=True)
+        png_bytes = png_buf.getvalue()
+        if len(png_bytes) <= 900_000:
+            b64 = base64.b64encode(png_bytes).decode("ascii")
+            return f"data:image/png;base64,{b64}"
+
+        jpg_buf = io.BytesIO()
+        rgb.save(jpg_buf, format="JPEG", quality=88, optimize=True)
+        b64 = base64.b64encode(jpg_buf.getvalue()).decode("ascii")
+        return f"data:image/jpeg;base64,{b64}"

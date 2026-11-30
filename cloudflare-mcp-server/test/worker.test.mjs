@@ -66,7 +66,11 @@ test("POST /mcp handles initialize and tools/list", async () => {
   assert.equal(listRes.status, 200);
   const listJson = await listRes.json();
   const toolNames = listJson.result.tools.map((t) => t.name);
-  assert.deepEqual(toolNames, ["generate_lesson_plan", "get_didactic_guidelines"]);
+  assert.deepEqual(toolNames, [
+    "generate_lesson_plan",
+    "get_didactic_guidelines",
+    "extract_document_from_image",
+  ]);
 });
 
 test("tools/call get_didactic_guidelines returns 60 mn for 3PS/4PS and 45 mn for 5PS", async () => {
@@ -334,4 +338,78 @@ test("extractJsonObject strips Gemma 4 native thought tokens and retries unparse
   const parsed2 = extractJsonObject(withPipeThoughts);
   assert.ok(parsed2);
   assert.equal(parsed2.header.session_objectives, "write print letters");
+});
+
+test("tools/call extract_document_from_image invokes Gemma 4 Vision and normalizes editable blocks", async () => {
+  const authHeaders = {
+    "CF-Access-Client-Id": TEST_ENV.CF_ACCESS_CLIENT_ID,
+    "CF-Access-Client-Secret": TEST_ENV.CF_ACCESS_CLIENT_SECRET,
+  };
+  let capturedInput = null;
+  const mockEnv = {
+    ...TEST_ENV,
+    AI: {
+      async run(model, input) {
+        assert.equal(model, TEST_ENV.DEFAULT_AI_MODEL);
+        capturedInput = input;
+        return {
+          response: JSON.stringify({
+            title: "Year 4 English Worksheet",
+            subtitle: "Sequence 2: School",
+            language: "en",
+            direction: "ltr",
+            blocks: [
+              { type: "heading", level: 1, text: "Task 1: Match the Rooms" },
+              { type: "paragraph", text: "Read and complete the table below.", bold: false },
+              { type: "list", ordered: true, items: ["Library", "Canteen"] },
+              {
+                type: "table",
+                headers: ["Room", "Location"],
+                rows: [
+                  ["Library", "Next to the staffroom"],
+                  ["Canteen", "Opposite the yard"],
+                ],
+              },
+            ],
+          }),
+        };
+      },
+    },
+  };
+
+  const tinyPngDataUri =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+  const res = await worker.fetch(
+    makeMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: "vision-png-1",
+        method: "tools/call",
+        params: {
+          name: "extract_document_from_image",
+          arguments: {
+            image_data_uri: tinyPngDataUri,
+            filename: "worksheet.png",
+          },
+        },
+      },
+      authHeaders
+    ),
+    mockEnv
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.result.isError, false);
+  assert.equal(capturedInput.chat_template_kwargs.enable_thinking, false);
+  assert.equal(capturedInput.messages[1].content[1].type, "image_url");
+  assert.equal(capturedInput.messages[1].content[1].image_url.url, tinyPngDataUri);
+
+  const doc = body.result.structuredContent;
+  assert.equal(doc._source, "workers_ai");
+  assert.equal(doc.title, "Year 4 English Worksheet");
+  assert.equal(doc.blocks.length, 4);
+  assert.equal(doc.blocks[3].type, "table");
+  assert.deepEqual(doc.blocks[3].headers, ["Room", "Location"]);
+  assert.equal(doc.blocks[3].rows.length, 2);
 });

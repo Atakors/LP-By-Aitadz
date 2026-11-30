@@ -46,8 +46,10 @@ from didactic_rules import (
 )
 from docx_builder import (
     TEMPLATES,
+    build_converted_image_docx,
     build_lesson_plan_docx,
     generate_clean_filename,
+    generate_converted_docx_filename,
     get_template_meta,
     normalize_template_id,
 )
@@ -249,6 +251,10 @@ def build_grade_keyboard(selected_template: str = "classic") -> types.InlineKeyb
         types.InlineKeyboardButton("🔵 4PS - Year 4 Primary (Key Stage 1)", callback_data="grade:4PS"),
         types.InlineKeyboardButton("🟣 5PS - Year 5 Primary (Key Stage 3)", callback_data="grade:5PS"),
         types.InlineKeyboardButton(
+            "🖼️ PNG / Image → Editable Word (.docx)",
+            callback_data="nav:png2docx",
+        ),
+        types.InlineKeyboardButton(
             f"🎨 Templates & Previews ({tpl_meta['short_name']})",
             callback_data="nav:templates",
         ),
@@ -361,6 +367,24 @@ def build_post_generation_keyboard() -> types.InlineKeyboardMarkup:
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(
         types.InlineKeyboardButton("🔄 Generate Another Lesson Plan", callback_data="nav:restart"),
+        types.InlineKeyboardButton("🖼️ Convert PNG / Image to Word (.docx)", callback_data="nav:png2docx"),
+    )
+    return kb
+
+
+def build_post_conversion_keyboard() -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton("🖼️ Convert Another PNG / Image", callback_data="nav:png2docx"),
+        types.InlineKeyboardButton("📝 Generate a Lesson Plan", callback_data="nav:restart"),
+    )
+    return kb
+
+
+def build_png2docx_prompt_keyboard() -> types.InlineKeyboardMarkup:
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton("⬅️ Back to Main Menu", callback_data="nav:grades"),
     )
     return kb
 
@@ -499,6 +523,144 @@ def run_generation_pipeline(
             "Your credit has been refunded. Please tap /start to try again."
             if credit_deducted and not is_admin
             else "⚠️ Sorry, something went wrong while generating your lesson plan. Please tap /start to try again."
+        )
+        if is_admin:
+            err_text = (
+                f"{base_err}\n\n"
+                f"🔧 <b>Admin Diagnostic ({html.escape(stage_tag)}):</b> "
+                f"<code>{html.escape(diag_summary)}</code>"
+            )
+            err_kwargs: Dict[str, Any] = {"parse_mode": "HTML"}
+        else:
+            err_text = base_err
+            err_kwargs = {}
+        try:
+            if status_message_id is not None:
+                bot_instance.edit_message_text(err_text, chat_id, status_message_id, **err_kwargs)
+            else:
+                bot_instance.send_message(chat_id, err_text, **err_kwargs)
+        except Exception:
+            pass
+        return None
+
+    finally:
+        if output_path and os.path.exists(output_path):
+            try:
+                os.remove(output_path)
+            except OSError:
+                pass
+        if tmp_dir and os.path.exists(tmp_dir):
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def run_image_conversion_pipeline(
+    bot_instance: telebot.TeleBot,
+    chat_id: int,
+    status_message_id: Optional[int],
+    image_bytes: bytes,
+    source_filename: str = "image.png",
+    mcp_client: Optional[CloudflareMCPClient] = None,
+    user_id: Optional[int] = None,
+    db_instance: Optional[Database] = None,
+    credit_deducted: bool = False,
+    is_admin: bool = False,
+) -> Optional[str]:
+    """
+    Convert a PNG/JPEG image into an editable A4 Word (.docx) using Gemma 4 Vision
+    via the Cloudflare MCP Worker + python-docx, deliver via Telegram, and clean up.
+    """
+    client = mcp_client or CloudflareMCPClient()
+    tmp_dir: Optional[str] = None
+    output_path: Optional[str] = None
+    stage_tag = "vision_extract"
+
+    try:
+        doc_data = client.extract_document_from_image_sync(
+            image_bytes=image_bytes,
+            filename=source_filename,
+        )
+        mcp_diag = getattr(client, "last_diagnostic", "")
+        if mcp_diag and not mcp_diag.startswith("ok ("):
+            _record_recent_error("vision_fallback", RuntimeError(mcp_diag))
+
+        filename = generate_converted_docx_filename(source_filename)
+        stage_tag = "docx_build"
+        tmp_dir = tempfile.mkdtemp(prefix="aitadz_img2docx_")
+        src_img_path = os.path.join(tmp_dir, "source_image.bin")
+        with open(src_img_path, "wb") as img_fp:
+            img_fp.write(image_bytes)
+
+        output_path = os.path.join(tmp_dir, filename)
+        build_converted_image_docx(
+            doc_data,
+            output_path=output_path,
+            source_image_path=src_img_path,
+        )
+
+        credit_line = ""
+        if db_instance is not None and user_id is not None:
+            try:
+                if is_admin:
+                    credit_line = "🎟️ <b>Credits:</b> Unlimited (Admin)\n"
+                else:
+                    remaining = db_instance.get_credits(user_id)
+                    credit_line = f"🎟️ <b>Remaining Credits:</b> {remaining}\n"
+            except Exception as db_exc:
+                logger.warning("Failed reading credit balance after PNG conversion: %s", db_exc)
+
+        blocks = doc_data.get("blocks") if isinstance(doc_data.get("blocks"), list) else []
+        table_count = sum(1 for b in blocks if isinstance(b, dict) and b.get("type") == "table")
+        is_editable = bool(blocks or str(doc_data.get("title") or "").strip())
+        mode_summary = (
+            f"Editable A4 Word ({len(blocks)} block(s), {table_count} table(s))"
+            if is_editable
+            else "A4 Word Document (image embedded — no readable text detected)"
+        )
+        admin_engine_line = ""
+        if is_admin and mcp_diag:
+            diag_short = (mcp_diag[:157] + "...") if len(mcp_diag) > 160 else mcp_diag
+            icon = "🤖" if mcp_diag.startswith("ok (") else "⚠️"
+            admin_engine_line = f"{icon} <b>Engine:</b> <code>{html.escape(diag_short)}</code>\n"
+
+        caption = (
+            f"✅ <b>PNG / Image Converted to Word (.docx)!</b>\n\n"
+            f"📄 <b>File:</b> <code>{html.escape(filename)}</code>\n"
+            f"✨ <b>Output:</b> {html.escape(mode_summary)}\n"
+            f"{credit_line}"
+            f"{admin_engine_line}\n"
+            f"<i>Converted by AITADZ Teacher Assistant (aitadz.pro)</i>"
+        )
+
+        stage_tag = "telegram_send_document"
+        _send_docx_with_retry(
+            bot_instance=bot_instance,
+            chat_id=chat_id,
+            output_path=output_path,
+            filename=filename,
+            caption=caption,
+            reply_markup=build_post_conversion_keyboard(),
+        )
+
+        if status_message_id is not None:
+            try:
+                bot_instance.delete_message(chat_id, status_message_id)
+            except Exception:
+                pass
+        return filename
+
+    except Exception as exc:
+        logger.exception("Failed converting PNG to DOCX [%s] for chat %s: %s", stage_tag, chat_id, exc)
+        diag_summary = _record_recent_error(stage_tag, exc)
+        if credit_deducted and not is_admin and db_instance is not None and user_id is not None:
+            try:
+                db_instance.add_credits(user_id, 1, reason="refund_on_png2docx_error")
+            except Exception:
+                pass
+        base_err = (
+            "⚠️ Sorry, something went wrong while converting your image to Word (.docx). "
+            "Your credit has been refunded. Please send the image again or tap /start."
+            if credit_deducted and not is_admin
+            else "⚠️ Sorry, something went wrong while converting your image to Word (.docx). Please try again."
         )
         if is_admin:
             err_text = (
@@ -804,6 +966,80 @@ def create_bot(
                 template_id,
             )
 
+    def _png2docx_prompt_text() -> str:
+        return (
+            "🖼️ <b>PNG / Image → Editable Word (.docx) Converter</b>\n\n"
+            "Send any <b>PNG, JPG, or photo</b> of a lesson plan, worksheet, table, or textbook page "
+            "(either as a regular photo or as an uncompressed file).\n\n"
+            "✨ <b>What you'll get:</b>\n"
+            "• Fully editable <b>A4 Word (.docx)</b> file\n"
+            "• Headings, paragraphs, bullet lists &amp; real Word tables reconstructed\n"
+            "• Supports <b>English, French &amp; Arabic</b> (RTL)\n\n"
+            "📤 <b>Send your PNG or image right now!</b>"
+        )
+
+    def _start_image_conversion(
+        chat_id: int,
+        image_bytes: bytes,
+        source_filename: str,
+        from_user: Any = None,
+    ) -> None:
+        user_row, admin_flag = _sync_user(from_user, chat_id)
+        uid = int(user_row["user_id"])
+
+        credit_deducted = False
+        if not admin_flag:
+            allowed, _remaining = database.consume_credit(
+                uid, amount=1, reason="png_to_docx_conversion", bypass_for_admin=True
+            )
+            if not allowed:
+                bot_instance.send_message(
+                    chat_id,
+                    "🔒 <b>You have 0 credits remaining.</b>\n\n"
+                    f"Your Telegram ID: <code>{uid}</code>\n"
+                    "Please contact the AITADZ administrator to top up your credits, "
+                    "or check /credits anytime.",
+                    parse_mode="HTML",
+                )
+                return
+            credit_deducted = True
+
+        update_session_state(chat_id, awaiting_topic=False, awaiting_png=False)
+        status_msg = bot_instance.send_message(
+            chat_id,
+            "⏳ Reading your image with Gemma 4 Vision and building your editable A4 Word (.docx)...",
+        )
+        status_id = getattr(status_msg, "message_id", None)
+        client = make_mcp()
+
+        if async_dispatch:
+            GENERATION_EXECUTOR.submit(
+                run_image_conversion_pipeline,
+                bot_instance,
+                chat_id,
+                status_id,
+                image_bytes,
+                source_filename,
+                client,
+                uid,
+                database,
+                credit_deducted,
+                admin_flag,
+            )
+        else:
+            run_image_conversion_pipeline(
+                bot_instance,
+                chat_id,
+                status_id,
+                image_bytes,
+                source_filename,
+                client,
+                uid,
+                database,
+                credit_deducted,
+                admin_flag,
+            )
+
     @bot_instance.message_handler(commands=["start", "plan", "help", "reset"])
     def handle_start(message: types.Message) -> None:
         user_row, admin_flag = _sync_user(message.from_user, message.chat.id)
@@ -817,15 +1053,26 @@ def create_bot(
             else f"🎟️ <b>Available Credits:</b> {user_row['credits']}"
         )
         admin_hint = (
-            "\n🛠️ <b>Admin Commands:</b> /templates • /stats • /errors • /users • /addcredits • /export_users"
+            "\n🛠️ <b>Admin Commands:</b> /convert • /templates • /stats • /errors • /users • /addcredits • /export_users"
             if admin_flag
-            else "\n💡 Check /templates, /credits or /myid anytime."
+            else "\n💡 Check /convert, /templates, /credits or /myid anytime."
         )
         bot_instance.send_message(
             message.chat.id,
             f"{_welcome_text()}\n\n🎨 <b>Active Template:</b> {html.escape(tpl_meta['name'])}\n{credits_badge}{admin_hint}",
             parse_mode="HTML",
             reply_markup=build_grade_keyboard(active_tpl),
+        )
+
+    @bot_instance.message_handler(commands=["convert", "png2docx", "img2docx"])
+    def handle_convert_command(message: types.Message) -> None:
+        _sync_user(message.from_user, message.chat.id)
+        update_session_state(message.chat.id, awaiting_topic=False, awaiting_png=True)
+        bot_instance.send_message(
+            message.chat.id,
+            _png2docx_prompt_text(),
+            parse_mode="HTML",
+            reply_markup=build_png2docx_prompt_keyboard(),
         )
 
     @bot_instance.message_handler(commands=["templates", "template"])
@@ -1323,6 +1570,86 @@ def create_bot(
             default_topic = sec["title"].replace(f"Section {sec['number']}: ", "")
             _start_generation(chat_id, default_topic, from_user=call.from_user)
             return
+
+        if data == "nav:png2docx":
+            _safe_answer_cb(call, "Send your PNG / image now")
+            _sync_user(call.from_user, chat_id)
+            update_session_state(chat_id, awaiting_topic=False, awaiting_png=True)
+            kb = build_png2docx_prompt_keyboard()
+            if getattr(call.message, "photo", None) or getattr(call.message, "document", None):
+                bot_instance.send_message(chat_id, _png2docx_prompt_text(), parse_mode="HTML", reply_markup=kb)
+            else:
+                try:
+                    bot_instance.edit_message_text(
+                        _png2docx_prompt_text(),
+                        chat_id,
+                        msg_id,
+                        parse_mode="HTML",
+                        reply_markup=kb,
+                    )
+                except Exception:
+                    bot_instance.send_message(
+                        chat_id, _png2docx_prompt_text(), parse_mode="HTML", reply_markup=kb
+                    )
+            return
+
+    @bot_instance.message_handler(content_types=["photo"])
+    def handle_photo_upload(message: types.Message) -> None:
+        chat_id = message.chat.id
+        photos = getattr(message, "photo", None) or []
+        if not photos:
+            return
+        best = photos[-1]
+        try:
+            file_info = bot_instance.get_file(best.file_id)
+            image_bytes = bot_instance.download_file(file_info.file_path)
+        except Exception as exc:
+            _record_recent_error("telegram_download_photo", exc)
+            bot_instance.send_message(chat_id, "⚠️ Could not download your photo from Telegram. Please try again.")
+            return
+        _start_image_conversion(
+            chat_id=chat_id,
+            image_bytes=image_bytes,
+            source_filename="photo.png",
+            from_user=message.from_user,
+        )
+
+    @bot_instance.message_handler(content_types=["document"])
+    def handle_document_upload(message: types.Message) -> None:
+        chat_id = message.chat.id
+        doc_obj = getattr(message, "document", None)
+        if doc_obj is None:
+            return
+        fname = str(getattr(doc_obj, "file_name", None) or "image.png")
+        mime = str(getattr(doc_obj, "mime_type", None) or "").lower()
+        fsize = int(getattr(doc_obj, "file_size", 0) or 0)
+        is_image = mime.startswith("image/") or fname.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))
+        if not is_image:
+            bot_instance.send_message(
+                chat_id,
+                "⚠️ Please send a <b>PNG or JPG image</b> (as a photo or image file) to convert it to Word (.docx).",
+                parse_mode="HTML",
+            )
+            return
+        if fsize > 15 * 1024 * 1024:
+            bot_instance.send_message(
+                chat_id,
+                "⚠️ Image is too large (max 15 MB). Please send a smaller PNG/JPG image.",
+            )
+            return
+        try:
+            file_info = bot_instance.get_file(doc_obj.file_id)
+            image_bytes = bot_instance.download_file(file_info.file_path)
+        except Exception as exc:
+            _record_recent_error("telegram_download_doc", exc)
+            bot_instance.send_message(chat_id, "⚠️ Could not download your image file from Telegram. Please try again.")
+            return
+        _start_image_conversion(
+            chat_id=chat_id,
+            image_bytes=image_bytes,
+            source_filename=fname,
+            from_user=message.from_user,
+        )
 
     @bot_instance.message_handler(
         func=lambda m: bool(m.text) and not m.text.startswith("/"),

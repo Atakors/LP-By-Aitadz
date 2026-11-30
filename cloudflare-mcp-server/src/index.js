@@ -140,6 +140,31 @@ const TOOLS = [
       required: ["grade"],
     },
   },
+  {
+    name: "extract_document_from_image",
+    description:
+      "Extract structured editable document content (headings, paragraphs, lists, and tables in English, French, or Arabic) from a PNG/JPEG image using Gemma 4 Vision for clean A4 DOCX conversion.",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        image_data_uri: {
+          type: "string",
+          description: "Base64 data URI of the image (e.g., data:image/png;base64,...).",
+        },
+        filename: {
+          type: "string",
+          description: "Optional original filename hint.",
+        },
+      },
+      required: ["image_data_uri"],
+    },
+  },
 ];
 
 function corsHeaders() {
@@ -251,7 +276,12 @@ function tryParseJsonObject(candidate) {
 export function extractJsonObject(rawInput) {
   if (!rawInput) return null;
   if (typeof rawInput === "object" && !Array.isArray(rawInput)) {
-    if (rawInput.header || rawInput.stages || rawInput.whiteboard_layout) {
+    if (
+      rawInput.header ||
+      rawInput.stages ||
+      rawInput.whiteboard_layout ||
+      Array.isArray(rawInput.blocks)
+    ) {
       return rawInput;
     }
     if (rawInput.result && typeof rawInput.result === "object") {
@@ -868,6 +898,203 @@ async function runLessonGeneration(args, env = {}) {
   return normalized;
 }
 
+export function normalizeExtractedDocument(rawDoc, args = {}) {
+  const doc = rawDoc && typeof rawDoc === "object" ? rawDoc : {};
+  const title = String(doc.title || "").trim();
+  const subtitle = String(doc.subtitle || "").trim();
+  const language = String(doc.language || "auto").trim().toLowerCase();
+  const rawDir = String(doc.direction || "").trim().toLowerCase();
+  const direction = rawDir === "rtl" || language === "ar" ? "rtl" : "ltr";
+
+  const blocks = [];
+  if (Array.isArray(doc.blocks)) {
+    for (const blk of doc.blocks) {
+      if (!blk || typeof blk !== "object") continue;
+      const bType = String(blk.type || "paragraph").trim().toLowerCase();
+      if (bType === "heading") {
+        const text = String(blk.text || "").trim();
+        if (text) {
+          const level = Math.min(3, Math.max(1, Number(blk.level) || 1));
+          blocks.push({ type: "heading", level, text });
+        }
+      } else if (bType === "list") {
+        const items = Array.isArray(blk.items)
+          ? blk.items.map((it) => String(it || "").trim()).filter(Boolean)
+          : [];
+        if (items.length > 0) {
+          blocks.push({ type: "list", ordered: Boolean(blk.ordered), items });
+        }
+      } else if (bType === "table") {
+        const headers = Array.isArray(blk.headers)
+          ? blk.headers.map((h) => String(h ?? "").trim())
+          : [];
+        const rows = Array.isArray(blk.rows)
+          ? blk.rows
+              .filter((r) => Array.isArray(r))
+              .map((r) => r.map((c) => String(c ?? "").trim()))
+              .filter((r) => r.some((c) => c.length > 0))
+          : [];
+        if (headers.some((h) => h.length > 0) || rows.length > 0) {
+          blocks.push({ type: "table", headers, rows });
+        }
+      } else {
+        const text = String(blk.text || "").trim();
+        if (text) {
+          const align = ["left", "center", "right"].includes(String(blk.align || "").toLowerCase())
+            ? String(blk.align).toLowerCase()
+            : direction === "rtl"
+              ? "right"
+              : "left";
+          blocks.push({
+            type: "paragraph",
+            text,
+            bold: Boolean(blk.bold),
+            italic: Boolean(blk.italic),
+            align,
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    title,
+    subtitle,
+    language,
+    direction,
+    filename: String(args.filename || "image.png"),
+    blocks,
+  };
+}
+
+async function runImageToDocumentExtraction(args, env = {}) {
+  const imageDataUri = String(args.image_data_uri || "").trim();
+  if (!imageDataUri.startsWith("data:image/")) {
+    throw new Error("image_data_uri must be a valid base64 data:image/... URI.");
+  }
+
+  const visionSystemPrompt =
+    "You are a precision OCR & document-layout reconstruction engine converting an image (PNG/JPEG) into clean, fully editable Microsoft Word (.docx) JSON.\n" +
+    "RULES:\n" +
+    "1. Transcribe EVERY visible word, number, symbol, punctuation mark, and table cell faithfully in its original language (English, French, Arabic, or mixed) — DO NOT summarize, translate, or omit content.\n" +
+    "2. Preserve document hierarchy accurately using 'heading', 'paragraph', 'list', and 'table' blocks in top-to-bottom reading order.\n" +
+    "3. Reconstruct tables cleanly with exact 'headers' (use [] if headerless) and 'rows' preserving column alignment.\n" +
+    "4. Set 'direction' to 'rtl' if the primary language is Arabic, otherwise 'ltr'.\n" +
+    "5. Return ONLY a single valid JSON object (no markdown fences, no commentary, escape newlines as \\n):\n" +
+    '{\n' +
+    '  "title": "Main document title if present, else empty string",\n' +
+    '  "subtitle": "Optional subtitle/header line, else empty string",\n' +
+    '  "language": "en | fr | ar | mixed",\n' +
+    '  "direction": "ltr | rtl",\n' +
+    '  "blocks": [\n' +
+    '    { "type": "heading", "level": 1, "text": "..." },\n' +
+    '    { "type": "paragraph", "text": "...", "bold": false, "italic": false, "align": "left" },\n' +
+    '    { "type": "list", "ordered": false, "items": ["item 1", "item 2"] },\n' +
+    '    { "type": "table", "headers": ["Col 1", "Col 2"], "rows": [["val 1", "val 2"]] }\n' +
+    '  ]\n' +
+    '}';
+
+  const visionMessages = [
+    { role: "system", content: visionSystemPrompt },
+    {
+      role: "user",
+      content: [
+        {
+          type: "text",
+          text:
+            "Convert this image into a faithful, complete, editable document JSON object preserving all text, headings, lists, and tables verbatim.",
+        },
+        {
+          type: "image_url",
+          image_url: { url: imageDataUri },
+        },
+      ],
+    },
+  ];
+
+  let rawModelOutput = null;
+  let activeModel = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
+  let aiError = "";
+
+  if (env.LLM_BASE_URL && env.LLM_API_KEY) {
+    const endpoint = `${String(env.LLM_BASE_URL).replace(/\/+$/, "")}/chat/completions`;
+    const modelId = env.LLM_MODEL || "gpt-4o-mini";
+    activeModel = modelId;
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.LLM_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: modelId,
+        messages: visionMessages,
+        temperature: 0.1,
+        max_tokens: 4096,
+      }),
+    });
+    if (!resp.ok) {
+      throw new Error(`Upstream Vision LLM HTTP ${resp.status}`);
+    }
+    rawModelOutput = await resp.json();
+  } else if (env.AI && typeof env.AI.run === "function") {
+    const model = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
+    activeModel = model;
+    const basePayload = {
+      messages: visionMessages,
+      temperature: 0.1,
+      max_tokens: 4096,
+    };
+    const attempts = [
+      { ...basePayload, chat_template_kwargs: { enable_thinking: false } },
+      { ...basePayload, reasoning_effort: "none" },
+      basePayload,
+    ];
+    const errors = [];
+    for (const payload of attempts) {
+      try {
+        const candidate = await env.AI.run(model, payload);
+        rawModelOutput = candidate;
+        if (extractJsonObject(candidate)) {
+          break;
+        }
+        const rawPreview =
+          typeof candidate === "string"
+            ? candidate.slice(0, 140)
+            : JSON.stringify(candidate || {}).slice(0, 140);
+        errors.push(`unparseable(${rawPreview})`);
+      } catch (err) {
+        errors.push(String(err?.message || err));
+      }
+    }
+    if (!extractJsonObject(rawModelOutput) && errors.length > 0) {
+      aiError = errors.join(" | ");
+    }
+  } else {
+    aiError = "AI binding unavailable";
+  }
+
+  const extracted = extractJsonObject(rawModelOutput);
+  const normalized = normalizeExtractedDocument(extracted, args);
+  normalized._source =
+    extracted && (normalized.blocks.length > 0 || normalized.title) ? "workers_ai" : "fallback";
+  normalized._model = activeModel;
+  if (normalized._source === "fallback") {
+    const snippet =
+      typeof rawModelOutput === "string"
+        ? rawModelOutput.slice(0, 180)
+        : rawModelOutput
+          ? JSON.stringify(rawModelOutput).slice(0, 180)
+          : "null";
+    normalized._ai_error = aiError || `Vision JSON extraction failed; raw=${snippet}`;
+  }
+  console.log(
+    `[aitadz-mcp] tool=extract_document_from_image model=${activeModel} source=${normalized._source} blocks=${normalized.blocks.length}` +
+      (normalized._ai_error ? ` err=${normalized._ai_error.slice(0, 200)}` : "")
+  );
+  return normalized;
+}
+
 export async function handleJsonRpc(rpcBody, env = {}) {
   const id = rpcBody?.id ?? null;
   const method = rpcBody?.method;
@@ -960,6 +1187,41 @@ export async function handleJsonRpc(rpcBody, env = {}) {
                 {
                   type: "text",
                   text: `Lesson generation error: ${err?.message || String(err)}`,
+                },
+              ],
+              isError: true,
+            },
+          },
+        };
+      }
+    }
+
+    if (toolName === "extract_document_from_image") {
+      try {
+        const doc = await runImageToDocumentExtraction(args, env);
+        return {
+          status: 200,
+          body: {
+            jsonrpc: "2.0",
+            id,
+            result: {
+              content: [{ type: "text", text: JSON.stringify(doc) }],
+              structuredContent: doc,
+              isError: false,
+            },
+          },
+        };
+      } catch (err) {
+        return {
+          status: 200,
+          body: {
+            jsonrpc: "2.0",
+            id,
+            result: {
+              content: [
+                {
+                  type: "text",
+                  text: `Image extraction error: ${err?.message || String(err)}`,
                 },
               ],
               isError: true,

@@ -1583,3 +1583,331 @@ def build_lesson_plan_docx(
     if resolved == "modern":
         return build_modern_lesson_plan_docx(plan_data, output_path=output_path)
     return build_classic_lesson_plan_docx(plan_data, output_path=output_path)
+
+
+# ---------------------------------------------------------------------------
+# PNG / IMAGE -> EDITABLE A4 DOCX CONVERTER BUILDER
+# ---------------------------------------------------------------------------
+
+
+def generate_converted_docx_filename(source_filename: str = "image.png") -> str:
+    """Return a clean, Windows/Telegram-safe filename like AITADZ_Converted_Worksheet.docx."""
+    base = os.path.splitext(os.path.basename(str(source_filename or "image")))[0]
+    cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", base).strip("_")[:40] or "Document"
+    return f"AITADZ_Converted_{cleaned}.docx"
+
+
+def _apply_rtl_bidi(paragraph: Any) -> None:
+    """Enable OOXML right-to-left (bidi) paragraph direction for Arabic text."""
+    p_pr = paragraph._p.get_or_add_pPr()
+    p_pr.append(parse_xml(f'<w:bidi {nsdecls("w")}/>'))
+
+
+def _has_arabic_chars(text: str) -> bool:
+    return bool(re.search(r"[\u0600-\u06FF]", text or ""))
+
+
+def build_converted_image_docx(
+    doc_data: Optional[Dict[str, Any]],
+    output_path: Optional[str] = None,
+    source_image_path: Optional[str] = None,
+) -> str:
+    """
+    Build a print-ready A4 editable Microsoft Word (.docx) document from structured
+    Gemma 4 Vision JSON (title, subtitle, headings, paragraphs, lists, tables).
+    Falls back cleanly to embedding `source_image_path` if no editable text blocks were extracted.
+    """
+    safe_data = _sanitize_xml_data(doc_data if isinstance(doc_data, dict) else {})
+    title = str(safe_data.get("title") or "").strip()
+    subtitle = str(safe_data.get("subtitle") or "").strip()
+    direction = str(safe_data.get("direction") or "ltr").strip().lower()
+    is_rtl = direction == "rtl" or _has_arabic_chars(title)
+    blocks: List[Dict[str, Any]] = (
+        safe_data.get("blocks") if isinstance(safe_data.get("blocks"), list) else []
+    )
+
+    doc = Document()
+
+    # Strict A4 geometry (210mm x 297mm, 12.7mm margins)
+    section = doc.sections[0]
+    section.page_width = Mm(210.0)
+    section.page_height = Mm(297.0)
+    section.top_margin = Mm(12.7)
+    section.bottom_margin = Mm(12.7)
+    section.left_margin = Mm(12.7)
+    section.right_margin = Mm(12.7)
+    section.header_distance = Mm(6.0)
+    section.footer_distance = Mm(7.0)
+
+    normal_style = doc.styles["Normal"]
+    normal_style.font.name = FONT_FAMILY
+    normal_style.font.size = Pt(10.5)
+    normal_style.font.color.rgb = COLOR_TEXT_DARK
+
+    align_map = {
+        "left": WD_ALIGN_PARAGRAPH.LEFT,
+        "center": WD_ALIGN_PARAGRAPH.CENTER,
+        "right": WD_ALIGN_PARAGRAPH.RIGHT,
+    }
+
+    # Optional clean document title header
+    if title:
+        p_title = doc.add_paragraph()
+        p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_title.paragraph_format.space_before = Pt(0)
+        p_title.paragraph_format.space_after = Pt(4 if subtitle else 10)
+        if is_rtl or _has_arabic_chars(title):
+            _apply_rtl_bidi(p_title)
+        r_title = p_title.add_run(title)
+        r_title.bold = True
+        r_title.font.name = FONT_FAMILY
+        r_title.font.size = Pt(15.0)
+        r_title.font.color.rgb = COLOR_DEEP_NAVY
+
+        p_pr = p_title._p.get_or_add_pPr()
+        if not subtitle:
+            p_pr.append(
+                parse_xml(
+                    f'<w:pBdr {nsdecls("w")}>'
+                    f'  <w:bottom w:val="single" w:sz="12" w:space="4" w:color="{HEX_PRIMARY_BLUE}"/>'
+                    f"</w:pBdr>"
+                )
+            )
+
+    if subtitle:
+        p_sub = doc.add_paragraph()
+        p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_sub.paragraph_format.space_before = Pt(0)
+        p_sub.paragraph_format.space_after = Pt(10)
+        if is_rtl or _has_arabic_chars(subtitle):
+            _apply_rtl_bidi(p_sub)
+        r_sub = p_sub.add_run(subtitle)
+        r_sub.italic = True
+        r_sub.font.name = FONT_FAMILY
+        r_sub.font.size = Pt(10.5)
+        r_sub.font.color.rgb = COLOR_TEXT_MUTED
+        p_pr = p_sub._p.get_or_add_pPr()
+        p_pr.append(
+            parse_xml(
+                f'<w:pBdr {nsdecls("w")}>'
+                f'  <w:bottom w:val="single" w:sz="12" w:space="4" w:color="{HEX_PRIMARY_BLUE}"/>'
+                f"</w:pBdr>"
+            )
+        )
+
+    rendered_any_block = bool(title or subtitle)
+
+    for blk in blocks:
+        if not isinstance(blk, dict):
+            continue
+        b_type = str(blk.get("type") or "paragraph").strip().lower()
+
+        if b_type == "heading":
+            text = str(blk.get("text") or "").strip()
+            if not text:
+                continue
+            rendered_any_block = True
+            level = int(blk.get("level") or 1)
+            if level <= 1:
+                _add_section_title(doc, text, accent_hex=HEX_PRIMARY_BLUE)
+                if is_rtl or _has_arabic_chars(text):
+                    _apply_rtl_bidi(doc.paragraphs[-1])
+            else:
+                p_h = doc.add_paragraph()
+                p_h.paragraph_format.space_before = Pt(8)
+                p_h.paragraph_format.space_after = Pt(3)
+                p_h.paragraph_format.keep_with_next = True
+                if is_rtl or _has_arabic_chars(text):
+                    p_h.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                    _apply_rtl_bidi(p_h)
+                r_h = p_h.add_run(text)
+                r_h.bold = True
+                r_h.font.name = FONT_FAMILY
+                r_h.font.size = Pt(11.5 if level == 2 else 10.5)
+                r_h.font.color.rgb = COLOR_PRIMARY_BLUE if level == 2 else COLOR_DEEP_NAVY
+
+        elif b_type == "list":
+            items = blk.get("items") if isinstance(blk.get("items"), list) else []
+            ordered = bool(blk.get("ordered"))
+            clean_items = [str(it).strip() for it in items if str(it or "").strip()]
+            if not clean_items:
+                continue
+            rendered_any_block = True
+            for idx, item_txt in enumerate(clean_items, start=1):
+                p_li = doc.add_paragraph()
+                p_li.paragraph_format.left_indent = Mm(6.0)
+                p_li.paragraph_format.space_before = Pt(1.5)
+                p_li.paragraph_format.space_after = Pt(2.0)
+                if is_rtl or _has_arabic_chars(item_txt):
+                    p_li.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                    _apply_rtl_bidi(p_li)
+                prefix = f"{idx}. " if ordered else "• "
+                r_pre = p_li.add_run(prefix)
+                r_pre.bold = True
+                r_pre.font.name = FONT_FAMILY
+                r_pre.font.size = Pt(10.0)
+                r_pre.font.color.rgb = COLOR_PRIMARY_BLUE
+                r_txt = p_li.add_run(item_txt)
+                r_txt.font.name = FONT_FAMILY
+                r_txt.font.size = Pt(10.0)
+                r_txt.font.color.rgb = COLOR_TEXT_DARK
+
+        elif b_type == "table":
+            headers = [str(h or "").strip() for h in (blk.get("headers") or [])]
+            raw_rows = blk.get("rows") if isinstance(blk.get("rows"), list) else []
+            rows = [
+                [str(c or "").strip() for c in r]
+                for r in raw_rows
+                if isinstance(r, list) and any(str(c or "").strip() for c in r)
+            ]
+            has_headers = any(headers)
+            num_cols = max(
+                [len(headers) if has_headers else 0] + [len(r) for r in rows] + [0]
+            )
+            if num_cols <= 0:
+                continue
+            rendered_any_block = True
+
+            total_rows = (1 if has_headers else 0) + len(rows)
+            tbl = doc.add_table(rows=total_rows, cols=num_cols)
+            tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+            tbl.autofit = False
+            _set_table_borders(
+                tbl,
+                outer_color=HEX_PRIMARY_BLUE,
+                inner_color=HEX_BORDER_GRAY,
+                outer_sz=6,
+                inner_sz=4,
+            )
+
+            col_width_mm = USABLE_WIDTH_MM / float(num_cols)
+            row_cursor = 0
+
+            if has_headers:
+                hdr_row = tbl.rows[0]
+                _repeat_header_row(hdr_row)
+                _prevent_row_split(hdr_row)
+                for c_idx in range(num_cols):
+                    cell = hdr_row.cells[c_idx]
+                    _set_cell_width_mm(cell, col_width_mm)
+                    _set_cell_shading(cell, HEX_PRIMARY_BLUE)
+                    _set_cell_margins(cell, top_dxa=80, bottom_dxa=80, left_dxa=95, right_dxa=95)
+                    cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                    val = headers[c_idx] if c_idx < len(headers) else ""
+                    p_c = cell.paragraphs[0]
+                    p_c.paragraph_format.space_before = Pt(0)
+                    p_c.paragraph_format.space_after = Pt(0)
+                    if is_rtl or _has_arabic_chars(val):
+                        p_c.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                        _apply_rtl_bidi(p_c)
+                    r_c = p_c.add_run(val)
+                    r_c.bold = True
+                    r_c.font.name = FONT_FAMILY
+                    r_c.font.size = Pt(9.5)
+                    r_c.font.color.rgb = COLOR_WHITE
+                row_cursor = 1
+
+            for r_idx, row_vals in enumerate(rows):
+                t_row = tbl.rows[row_cursor + r_idx]
+                _prevent_row_split(t_row)
+                bg_hex = HEX_SOFT_GRAY if (r_idx % 2 == 1) else HEX_WHITE
+                for c_idx in range(num_cols):
+                    cell = t_row.cells[c_idx]
+                    _set_cell_width_mm(cell, col_width_mm)
+                    _set_cell_shading(cell, bg_hex)
+                    _set_cell_margins(cell, top_dxa=70, bottom_dxa=70, left_dxa=95, right_dxa=95)
+                    cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+                    val = row_vals[c_idx] if c_idx < len(row_vals) else ""
+                    p_c = cell.paragraphs[0]
+                    p_c.paragraph_format.space_before = Pt(0)
+                    p_c.paragraph_format.space_after = Pt(0)
+                    if is_rtl or _has_arabic_chars(val):
+                        p_c.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                        _apply_rtl_bidi(p_c)
+                    r_c = p_c.add_run(val)
+                    r_c.font.name = FONT_FAMILY
+                    r_c.font.size = Pt(9.5)
+                    r_c.font.color.rgb = COLOR_TEXT_DARK
+
+            spacer = doc.add_paragraph()
+            spacer.paragraph_format.space_before = Pt(0)
+            spacer.paragraph_format.space_after = Pt(4)
+
+        else:
+            text = str(blk.get("text") or "").strip()
+            if not text:
+                continue
+            rendered_any_block = True
+            p = doc.add_paragraph()
+            p.paragraph_format.space_before = Pt(2)
+            p.paragraph_format.space_after = Pt(4)
+            p.paragraph_format.line_spacing = 1.15
+            raw_align = str(blk.get("align") or "").strip().lower()
+            if raw_align in align_map:
+                p.alignment = align_map[raw_align]
+            elif is_rtl or _has_arabic_chars(text):
+                p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            if is_rtl or _has_arabic_chars(text):
+                _apply_rtl_bidi(p)
+            r = p.add_run(text)
+            r.bold = bool(blk.get("bold"))
+            r.italic = bool(blk.get("italic"))
+            r.font.name = FONT_FAMILY
+            r.font.size = Pt(10.5)
+            r.font.color.rgb = COLOR_TEXT_DARK
+
+    # Fallback: if no editable text blocks were extracted, embed the original image neatly on A4
+    if not rendered_any_block and source_image_path and os.path.exists(source_image_path):
+        p_note = doc.add_paragraph()
+        p_note.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_note.paragraph_format.space_after = Pt(6)
+        r_note = p_note.add_run("Converted Image Document (AITADZ)")
+        r_note.bold = True
+        r_note.font.name = FONT_FAMILY
+        r_note.font.size = Pt(12.0)
+        r_note.font.color.rgb = COLOR_DEEP_NAVY
+
+        p_img = doc.add_paragraph()
+        p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_img.add_run().add_picture(source_image_path, width=Mm(USABLE_WIDTH_MM - 6.0))
+    elif not rendered_any_block:
+        p_empty = doc.add_paragraph("No readable text content was detected in the uploaded image.")
+        p_empty.runs[0].font.name = FONT_FAMILY
+        p_empty.runs[0].font.size = Pt(10.5)
+
+    # Branded AITADZ footer with Page X of Y
+    footer = section.footer
+    fp = footer.paragraphs[0]
+    fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    fp.paragraph_format.space_before = Pt(3)
+    fp.paragraph_format.space_after = Pt(0)
+    fp_pr = fp._p.get_or_add_pPr()
+    fp_pr.append(
+        parse_xml(
+            f'<w:pBdr {nsdecls("w")}>'
+            f'  <w:top w:val="single" w:sz="6" w:space="4" w:color="{HEX_PRIMARY_BLUE}"/>'
+            f"</w:pBdr>"
+        )
+    )
+    r_f1 = fp.add_run("Converted by AITADZ Teacher Assistant (aitadz.pro)  •  Page ")
+    r_f1.font.name = FONT_FAMILY
+    r_f1.font.size = Pt(8.5)
+    r_f1.font.color.rgb = COLOR_TEXT_MUTED
+    _add_field(fp, "PAGE", font_size=8.5, color=COLOR_PRIMARY_BLUE)
+    r_f2 = fp.add_run(" of ")
+    r_f2.font.name = FONT_FAMILY
+    r_f2.font.size = Pt(8.5)
+    r_f2.font.color.rgb = COLOR_TEXT_MUTED
+    _add_field(fp, "NUMPAGES", font_size=8.5, color=COLOR_PRIMARY_BLUE)
+
+    if output_path is None:
+        tmp_dir = tempfile.mkdtemp(prefix="aitadz_img2docx_")
+        fname = generate_converted_docx_filename(str(safe_data.get("filename") or "image.png"))
+        output_path = os.path.join(tmp_dir, fname)
+    else:
+        parent = os.path.dirname(os.path.abspath(output_path))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+
+    doc.save(output_path)
+    return output_path

@@ -1825,3 +1825,173 @@ def test_5ps_get_ready_and_check_my_progress_share_exact_ks3_sequence_tasks():
         assert pack["listening_script"] in enforced_all
         assert pack["reading_text"] in enforced_all
         assert pack["writing_form"] in enforced_all
+
+
+def test_png_to_docx_converter_end_to_end_vision_and_fallback(monkeypatch, tmp_path: Path):
+    """Verify PNG -> Gemma 4 Vision MCP -> editable A4 DOCX builder and Telegram document upload flow."""
+    import asyncio
+    import io
+    from PIL import Image
+    from database import Database
+    from mcp_client import prepare_image_data_uri
+
+    # 1. Create a real in-memory PNG image
+    img = Image.new("RGBA", (120, 80), (255, 255, 255, 255))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    png_bytes = buf.getvalue()
+
+    data_uri = prepare_image_data_uri(png_bytes, filename="lesson_scan.png")
+    assert data_uri.startswith("data:image/png;base64,")
+
+    # 2. Verify CloudflareMCPClient.extract_document_from_image sends CF headers & parses Vision JSON
+    captured_payload = {}
+    sample_vision_doc = {
+        "title": "3PS English Worksheet",
+        "subtitle": "Sequence 2: School",
+        "language": "mixed",
+        "direction": "ltr",
+        "blocks": [
+            {"type": "heading", "level": 1, "text": "Activity 1: Classroom Objects"},
+            {"type": "paragraph", "text": "Name the classroom objects below.", "bold": False},
+            {"type": "list", "ordered": True, "items": ["Pen", "Book", "Bag"]},
+            {
+                "type": "table",
+                "headers": ["Object", "Colour"],
+                "rows": [["Pen", "Blue"], ["Bag", "Red"]],
+            },
+            {"type": "paragraph", "text": "ملاحظة: تمرين للتلاميذ"},
+        ],
+        "_source": "workers_ai",
+        "_model": "@cf/google/gemma-4-26b-a4b-it",
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal captured_payload
+        captured_payload = json.loads(request.content.decode("utf-8"))
+        return httpx.Response(
+            200,
+            json={
+                "jsonrpc": "2.0",
+                "id": captured_payload["id"],
+                "result": {
+                    "structuredContent": sample_vision_doc,
+                    "content": [{"type": "text", "text": json.dumps(sample_vision_doc)}],
+                },
+            },
+        )
+
+    client = CloudflareMCPClient(
+        portal_url="https://portal.aitadz.pro/mcp",
+        cf_client_id="cf-id",
+        cf_client_secret="cf-secret",
+    )
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as mock_http:
+            return await client.extract_document_from_image(
+                png_bytes, filename="lesson_scan.png", http_client=mock_http
+            )
+
+    extracted = asyncio.run(_run())
+    assert captured_payload["params"]["name"] == "extract_document_from_image"
+    assert captured_payload["params"]["arguments"]["image_data_uri"].startswith("data:image/png;base64,")
+    assert extracted["title"] == "3PS English Worksheet"
+    assert client.last_diagnostic.startswith("ok (workers_ai")
+
+    # 3. Verify editable A4 DOCX output (real tables, paragraphs, Arabic bidi)
+    out_docx = tmp_path / docx_builder.generate_converted_docx_filename("lesson_scan.png")
+    saved = docx_builder.build_converted_image_docx(extracted, output_path=str(out_docx))
+    doc = Document(saved)
+    assert abs(doc.sections[0].page_width.mm - 210.0) < 0.2
+    assert abs(doc.sections[0].page_height.mm - 297.0) < 0.2
+    assert len(doc.tables) == 1
+    assert doc.tables[0].rows[0].cells[0].text.strip() == "Object"
+    assert doc.tables[0].rows[1].cells[1].text.strip() == "Blue"
+    full_text = "\n".join(p.text for p in doc.paragraphs)
+    assert "3PS English Worksheet" in full_text
+    assert "Activity 1: Classroom Objects" in full_text
+    assert "1. Pen" in full_text
+    assert "ملاحظة: تمرين للتلاميذ" in full_text
+    assert "w:bidi" in doc.element.body.xml
+
+    # 4. Verify offline fallback embeds the PNG cleanly without failing
+    src_png = tmp_path / "raw.png"
+    src_png.write_bytes(png_bytes)
+    fallback_docx = tmp_path / "fallback.docx"
+    docx_builder.build_converted_image_docx(
+        {"blocks": []}, output_path=str(fallback_docx), source_image_path=str(src_png)
+    )
+    fb_doc = Document(str(fallback_docx))
+    assert len(fb_doc.inline_shapes) == 1
+
+    # 5. Verify Telegram /convert command + PNG document upload flow & credit deduction
+    sent_messages = []
+    sent_docs = []
+    test_db = Database(db_path=str(tmp_path / "png2docx.db"), default_credits=3)
+    offline_mcp = CloudflareMCPClient(portal_url="", cf_client_id="", cf_client_secret="")
+    test_bot = bot_module.create_bot(
+        token="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
+        mcp_client_factory=lambda: offline_mcp,
+        async_dispatch=False,
+        db=test_db,
+    )
+    monkeypatch.setattr(
+        test_bot,
+        "send_message",
+        lambda chat_id, text, **kwargs: (
+            sent_messages.append((chat_id, text, kwargs)),
+            SimpleNamespace(message_id=len(sent_messages)),
+        )[1],
+    )
+    monkeypatch.setattr(test_bot, "delete_message", lambda chat_id, msg_id: True)
+    monkeypatch.setattr(test_bot, "get_file", lambda fid: SimpleNamespace(file_path="photos/scan.png"))
+    monkeypatch.setattr(test_bot, "download_file", lambda fp: png_bytes)
+    monkeypatch.setattr(
+        test_bot,
+        "send_document",
+        lambda chat_id, document, visible_file_name=None, **kwargs: sent_docs.append(
+            (chat_id, visible_file_name, document.read()[:2], getattr(document, "name", None))
+        ),
+    )
+
+    chat_id = 888123
+    convert_cmd = bot_module.telebot.types.Update.de_json(
+        {
+            "update_id": 10,
+            "message": {
+                "message_id": 10,
+                "date": 1700000000,
+                "chat": {"id": chat_id, "type": "private"},
+                "from": {"id": chat_id, "is_bot": False, "first_name": "Teacher"},
+                "text": "/convert",
+            },
+        }
+    )
+    test_bot.process_new_updates([convert_cmd])
+    assert "PNG / Image" in sent_messages[-1][1]
+
+    doc_upload = bot_module.telebot.types.Update.de_json(
+        {
+            "update_id": 11,
+            "message": {
+                "message_id": 11,
+                "date": 1700000010,
+                "chat": {"id": chat_id, "type": "private"},
+                "from": {"id": chat_id, "is_bot": False, "first_name": "Teacher"},
+                "document": {
+                    "file_id": "file-png-1",
+                    "file_unique_id": "u-png-1",
+                    "file_name": "my_worksheet.png",
+                    "mime_type": "image/png",
+                    "file_size": len(png_bytes),
+                },
+            },
+        }
+    )
+    test_bot.process_new_updates([doc_upload])
+    assert len(sent_docs) == 1
+    assert sent_docs[0][1] == "AITADZ_Converted_my_worksheet.docx"
+    assert sent_docs[0][2] == b"PK"
+    assert sent_docs[0][3] and not os.path.exists(sent_docs[0][3])
+    assert test_db.get_credits(chat_id) == 2
