@@ -2879,6 +2879,177 @@ SECTION_CONTENT_PACKS: Dict[str, Dict[str, Any]] = {
 }
 
 
+# ---------------------------------------------------------------------------
+# 6C. OFFICIAL 5PS SEQUENCE-WIDE INITIAL SITUATION / PROGRESS EVALUATION PACKS
+#     (KS3 2024 Appendices, pp. 73-79)
+# ---------------------------------------------------------------------------
+# Per KS3 pp. 30, 52 & 73-79, 'I Get Ready' (beginning of sequence) and
+# 'I Check My Progress' (end of sequence) MUST use the EXACT SAME sequence-wide
+# listening script, reading text, comprehension tasks, and writing form/map/chart
+# covering BOTH sections of the sequence.
+
+OFFICIAL_5PS_SEQUENCE_EVAL_PACKS: Dict[str, Dict[str, Any]] = {
+    "5ps-seq-1": {
+        "guide_pages": "KS3 pp. 73-74",
+        "sequence_title": "Jobs, Occupations and Hobbies",
+        "cards": ["surgeon", "hospital", "manager", "sport club", "swimming", "pottery"],
+        "listening_context": "Djamila introduces her father Djaouad, his job, and his favourite hobbies.",
+        "listening_script": (
+            'Djamila: "This is my father Djaouad. He is a surgeon at the hospital. '
+            'His favourite hobbies are practising sports and making pottery in his garage."'
+        ),
+        "listening_task1": (
+            "Task 1 (Overall Idea): Tick the right answer — Djamila is talking about her father's: "
+            "[ ] friends   [ ] hobbies   [ ] job and hobbies."
+        ),
+        "listening_task2": (
+            "Task 2 (Picture Matching): Find Djamila's father — point to / circle the picture matching "
+            "a surgeon who practises sports and makes pottery in his garage."
+        ),
+        "listening_key": "Task 1: job and hobbies | Task 2: Picture of the surgeon / pottery & sports",
+        "reading_text": (
+            "Uncle Sofiane is a manager in a sport club. He likes swimming and reading stories. "
+            "He loves his job so much."
+        ),
+        "reading_task1": (
+            'Task 1 (Overall Idea): Read the text and write True or False — '
+            '"The text is about Sofiane\'s family."'
+        ),
+        "reading_task2": (
+            "Task 2 (Specific Details): Read the text and complete the form: "
+            "[ Name: Sofiane | Job: ______ | Place of work: ______ | Hobbies: 1) ______ , 2) ______ ]"
+        ),
+        "reading_key": (
+            "Task 1: False (it is about Sofiane's job and hobbies) | "
+            "Task 2: Job: manager; Place of work: sport club; Hobbies: swimming, reading stories"
+        ),
+        "writing_form": "[ Name: Sophia | Job: journalist | Place of work: TV station | Hobbies: reading ]",
+        "writing_prompt": (
+            'Use the information in the form to write a short ~10-word message about Sophia: '
+            '"Sophia is a ________________________________."'
+        ),
+        "model_message": "Sophia is a journalist at a TV station. She likes reading.",
+        "reading_word_target": 20,
+        "writing_word_target": 10,
+    },
+    "5ps-seq-2": {
+        "guide_pages": "KS3 pp. 75-77",
+        "sequence_title": "Hometown / City / Village: Amenities, Directions & Signs",
+        "cards": ["hotel", "park", "town hall", "bookshop", "primary school", "toy shop"],
+        "listening_context": "Akram asks Razane if there is a hotel in town and asks her to show the way.",
+        "listening_script": (
+            'Akram: "Excuse me! Is there a hotel in this town?" | '
+            'Razane: "Sure! My hometown is large. There are all amenities you need." | '
+            'Akram: "Where is it? Can you show me the way, please?" | '
+            'Razane: "Go straight ahead, take the first turn on the right. It is next to the park." | '
+            'Akram: "Thanks!" | Razane: "Welcome!"'
+        ),
+        "listening_task1": (
+            'Task 1 (Overall Idea): Listen and write True or False — '
+            '"Razane shows the way to Akram."'
+        ),
+        "listening_task2": (
+            "Task 2 (Map Location): Listen and locate the hotel on the town map "
+            "(landmarks: Buildings, Police station, Town hall, School, Mall, Park)."
+        ),
+        "listening_key": "Task 1: True | Task 2: Hotel is next to the park (go straight ahead, first turn on the right)",
+        "reading_text": (
+            'Mohamed: "Excuse me! Is there a bookshop nearby?" | '
+            'Ania: "Sure!" | '
+            'Mohamed: "Where is it? Can you show me the way, please?" | '
+            'Ania: "Go along the main road; the bookshop is between the primary school and the cybercafé." | '
+            'Mohamed: "Thanks!" | Ania: "Welcome!"'
+        ),
+        "reading_task1": (
+            'Task 1 (Overall Idea): Read the conversation and answer: '
+            '"Is Ania giving Mohamed directions to the bookshop?"'
+        ),
+        "reading_task2": (
+            'Task 2 (Specific Details): Read the conversation and answer: '
+            '"Where is the bookshop?"'
+        ),
+        "reading_key": (
+            "Task 1: Yes, she is. | "
+            "Task 2: Along the main road, between the primary school and the cybercafé."
+        ),
+        "writing_form": (
+            "[ Town Map — Main Street | Top row: Mosque — Library — Toy shop | "
+            "Bottom row (across Main Street): Garden — Shops ]"
+        ),
+        "writing_prompt": (
+            'Use the map to complete the ~15-word conversation: '
+            'Meriem: "Excuse me! ______ ______ to the toy shop, please?" | '
+            'Nazim: "Sure! ______ straight ahead. It\'s ______, ______." | '
+            'Meriem: "______!" | Nazim: "Welcome!"'
+        ),
+        "model_message": (
+            'Meriem: "Excuse me! Can you show me the way to the toy shop, please?" | '
+            'Nazim: "Sure! Go straight ahead. It\'s next to the library, opposite the shops." | '
+            'Meriem: "Thanks!" | Nazim: "Welcome!"'
+        ),
+        "reading_word_target": 30,
+        "writing_word_target": 15,
+    },
+    "5ps-seq-3": {
+        "guide_pages": "KS3 pp. 78-79",
+        "sequence_title": "Holidays and Travelling",
+        "cards": ["summer", "Oran", "car", "plane", "Djurdjura Mountains", "bus"],
+        "listening_context": "Sami and Asma talk about their summer holiday destination and how they like travelling.",
+        "listening_script": (
+            'Sami: "It\'s summer!" | Asma: "Where are you going for holidays?" | '
+            'Sami: "I\'m going to Oran." | Asma: "How do you like travelling?" | '
+            'Sami: "I like travelling by car. I like taking photos of mountains. What about you?" | '
+            'Asma: "I prefer travelling by plane."'
+        ),
+        "listening_task1": (
+            "Task 1 (Overall Idea): Tick the right answer — The text is about: "
+            "[ ] Hobbies   [ ] Holidays and travelling   [ ] Means of transport."
+        ),
+        "listening_task2": (
+            "Task 2 (Specific Details): Listen and circle the means of transport mentioned in the text "
+            "(car / bike / plane / train / bus)."
+        ),
+        "listening_key": "Task 1: Holidays and travelling | Task 2: car, plane",
+        "reading_text": (
+            "It is winter. We are on holidays. It's cold and snowy. A travel agency organizes a trip "
+            "to The Djurdjura Mountains. We are travelling by bus. It's cool! We want to play with snow, "
+            "take photos and share them with friends."
+        ),
+        "reading_task1": (
+            'Task 1 (Overall Idea): Read the text and answer: '
+            '"Is the text about a trip to Theniet El Had National Park?"'
+        ),
+        "reading_task2": (
+            "Task 2 (Specific Details): Read the text and complete the chart: "
+            "[ Season: ____ | Weather: ____ | Destination: ____ | Means of transport: ____ | Activity: ____ ]"
+        ),
+        "reading_key": (
+            "Task 1: No (it is about a trip to The Djurdjura Mountains). | "
+            "Task 2: Winter | Cold and snowy | The Djurdjura Mountains | Bus | Play with snow, take photos and share them with friends"
+        ),
+        "writing_form": (
+            "[ Season: Autumn | Weather: Windy | Destination: The leisure park | "
+            "Means of transport: Bike | Activity: Fly my kite ]"
+        ),
+        "writing_prompt": (
+            'Use the information in the chart to write a short ~20-word message: '
+            '"It is autumn ________________________________."'
+        ),
+        "model_message": (
+            "It is autumn and it is windy. I am going to the leisure park by bike. "
+            "I want to fly my kite."
+        ),
+        "reading_word_target": 40,
+        "writing_word_target": 20,
+    },
+}
+
+
+def get_official_5ps_sequence_eval_pack(sequence_id: str) -> Optional[Dict[str, Any]]:
+    """Return the shared official KS3 pp. 73-79 Initial Situation / Check My Progress pack."""
+    return OFFICIAL_5PS_SEQUENCE_EVAL_PACKS.get(str(sequence_id or "").strip())
+
+
 def _clean_vocab_token(raw: str) -> str:
     """Clean a raw curriculum vocabulary token into a single natural flashcard phrase."""
     txt = str(raw or "").strip()
@@ -4002,9 +4173,12 @@ def _build_rich_stage_procedure(
             f"Activity 2 (Pre-Cursive Wave & Loop Warm-up): Learners trace continuous connected loops (uuuu / llll) smoothly across their slates to warm up cursive joins."
         )
     if bp_id == "5ps-get-ready" and stage_lower.startswith("stage 1"):
+        eval_pack = get_official_5ps_sequence_eval_pack(seq.get("id", ""))
+        seq_lbl = eval_pack["sequence_title"] if eval_pack else clean_topic
+        seq_cards = ", ".join((eval_pack["cards"][:4] if eval_pack else [w1, w2, w3, w4]))
         return (
-            f"Activity 1 (Sequence Roadmap & Portfolio Check — 5 mn): Display 4 topic visuals ({w1}, {w2}, {w3}, {w4}), share the sequence goals clearly, and have learners open their personal portfolios.\n"
-            f'T: "Look at these pictures for {clean_topic}! Today we check what you already know — no marks, just do your best and file your sheet!"\n'
+            f"Activity 1 (Sequence Roadmap & Portfolio Check — 5 mn): Display 4 sequence-wide visuals ({seq_cards}) covering the whole sequence '{seq_lbl}', share the initial situation clearly, and have learners open their personal portfolios.\n"
+            f'T: "Look at these pictures for {seq_lbl}! Today is \'I Get Ready\' — no marks, just show what you already know and keep your dated sheets in your portfolio so we can compare at the end of the sequence!"\n'
             f'Ls: Name familiar pictures aloud and take out their portfolio sheets.'
         )
     if "(warmer)" in stage_lower or stage_lower.startswith("stage 1: warm-up"):
@@ -4144,35 +4318,54 @@ def _build_rich_stage_procedure(
                 f'T: "Bravo, Amine and Lina! Audience, what words did you hear?" | Ls: Raise thumbs-up cards and say "{w1}" and "{w2}!"'
             )
 
-    # 9. 5PS — I GET READY (INITIAL PORTFOLIO DIAGNOSTIC)
+    # 9. 5PS — I GET READY (INITIAL PORTFOLIO DIAGNOSTIC — SHARED KS3 PP. 73-79 SEQUENCE PACK)
     if bp_id == "5ps-get-ready":
+        eval_pack = get_official_5ps_sequence_eval_pack(seq.get("id", ""))
+        ev_script = eval_pack["listening_script"] if eval_pack else script
+        ev_ctx = eval_pack["listening_context"] if eval_pack else f"Context for {clean_topic}."
+        ev_lt1 = eval_pack["listening_task1"] if eval_pack else f"Task 1: Listen and circle True or False: {tf_items}"
+        ev_lt2 = eval_pack["listening_task2"] if eval_pack else "Task 2: Match the spoken clues to the correct picture."
+        ev_lkey = eval_pack["listening_key"] if eval_pack else tf_key
+        ev_reading = eval_pack["reading_text"] if eval_pack else passage
+        ev_rt1 = eval_pack["reading_task1"] if eval_pack else f"Task 1: Choose the best title for {clean_topic}."
+        ev_rt2 = eval_pack["reading_task2"] if eval_pack else "Task 2: Complete the details table from the text."
+        ev_rkey = eval_pack["reading_key"] if eval_pack else detail_key
+        ev_form = eval_pack["writing_form"] if eval_pack else form1
+        ev_wprompt = eval_pack["writing_prompt"] if eval_pack else f"Write a short ~{w_words}-word message from the form."
+        ev_wmodel = eval_pack["model_message"] if eval_pack else model_message
+        ev_rw = int(eval_pack["reading_word_target"]) if eval_pack else r_words
+        ev_ww = int(eval_pack["writing_word_target"]) if eval_pack else w_words
+
         if "stage 2" in stage_lower:
             return (
-                f"Activity 1 (Initial Listening Script — 2 Clear Passes): Introduce the diagnostic listening sheet and read/play the dialogue twice clearly:\n"
-                f"Listening Script: {script}\n"
-                f"Activity 2 (Initial Listening Task — Overall Idea & Matching): Learners circle True/False on their portfolio sheets without grades:\n"
-                f"Task 1: Listen and circle True or False: {tf_items}\n"
-                f"Answer Key (Teacher Diagnostic Reference): {tf_key}\n"
-                f'T: "Listen carefully twice and circle T or F — do your best on your own!" | Ls: Listen and complete Task 1 on portfolio sheets.'
+                f"Activity 1 (Initial Listening Script — 2 Clear Passes, {eval_pack['guide_pages'] if eval_pack else 'KS3'}): Introduce the context ({ev_ctx}) and read the official sequence listening script twice clearly:\n"
+                f"Listening Script: {ev_script}\n"
+                f"Activity 2 (Initial Listening Tasks — Ungraded Portfolio Baseline): Learners complete the official listening tasks independently on their portfolio sheets:\n"
+                f"{ev_lt1}\n"
+                f"{ev_lt2}\n"
+                f"Answer Key (Teacher Diagnostic Reference): {ev_lkey}\n"
+                f'T: "Listen carefully twice and complete Tasks 1 and 2 on your own — remember, no marks today!" | Ls: Listen and record their initial answers on portfolio sheets.'
             )
         if "stage 3" in stage_lower:
             return (
-                f"Activity 1 (Initial Silent & Aloud Reading — ~{r_words} words): Learners read the diagnostic text silently (2 mn), then 2 volunteers read aloud to check decoding:\n"
-                f'Reading Text: "{passage}"\n'
-                f"Activity 2 (Overall-Idea Check): Circle the best title on the portfolio sheet:\n"
-                f"Task 1: Choose the best title: A) My Classroom Rules   B) {clean_topic}   C) Colours & Numbers\n"
-                f"Activity 3 (Specific-Details Check): Learners extract 3 key details from the text:\n"
-                f"Task 2: Complete the table from the text [ Who? ____ | Key Details: ____ , ____ ]\n"
-                f"Answer Key (Teacher Diagnostic Reference): Title B | {detail_key}\n"
-                f'T: "Read silently first, then complete Tasks 1 and 2 on your portfolio sheet!" | Ls: Read and record initial answers.'
+                f"Activity 1 (Initial Silent & Aloud Reading — ~{ev_rw} words): Learners read the official sequence text silently for familiarization, then 2 volunteers read aloud to check initial decoding:\n"
+                f'Reading Text: "{ev_reading}"\n'
+                f"Activity 2 (Overall-Idea Check): Learners complete the official overall-idea task on their portfolio sheet:\n"
+                f"{ev_rt1}\n"
+                f"Activity 3 (Specific-Details Check): Learners complete the official detail-finding task on their portfolio sheet:\n"
+                f"{ev_rt2}\n"
+                f"Answer Key (Teacher Diagnostic Reference): {ev_rkey}\n"
+                f'T: "Read silently first, then do Tasks 1 and 2 on your portfolio sheet!" | Ls: Read and record initial answers.'
             )
         if "stage 4" in stage_lower:
             return (
-                f"Activity 1 (Form-to-Message Prompt Check): Display the diagnostic form and clarify the boxes orally:\n"
-                f"Model Form: {form1}\n"
-                f"Activity 2 (Initial ~{w_words}-Word Message Drafting): Learners individually read the form and write a short initial ~{w_words}-word message on their portfolio sheet.\n"
-                f"Activity 3 (Portfolio Filing & Encouragement): Learners sign, date, and file all 3 answer sheets safely in personal portfolios for comparison in 'I Check My Progress'.\n"
-                f'T: "Place your dated sheets safely in your portfolio — at the end of the sequence you will see how much you improved!" | Ls: File sheets neatly in portfolios.'
+                f"Activity 1 (Form-to-Message Prompt Check): Display the official sequence writing form/map/chart and clarify the prompt orally:\n"
+                f"Model Form: {ev_form}\n"
+                f"Task 1: {ev_wprompt}\n"
+                f"Activity 2 (Initial ~{ev_ww}-Word Message Drafting): Learners individually read the form/chart and write a short initial ~{ev_ww}-word message on their portfolio sheet (no marks):\n"
+                f'Model Message (Teacher Reference): "{ev_wmodel}"\n'
+                f"Activity 3 (Portfolio Filing & Encouragement): Learners sign, date, and file all 3 answer sheets safely in personal portfolios to compare against the exact same tasks in 'I Check My Progress'.\n"
+                f'T: "Place your dated sheets safely in your portfolio — at the end of the sequence you will re-do these exact tasks and see how much you learned!" | Ls: File sheets neatly in portfolios.'
             )
 
     # 10. 5PS — I LISTEN AND INTERACT
@@ -4362,41 +4555,59 @@ def _build_rich_stage_procedure(
                 f"Activity 2 (Peer Appreciation): Peers raise smiley, thumbs-up, or traffic-light cards to appreciate clear messages."
             )
 
-    # 17. 5PS — I CHECK MY PROGRESS (PORTFOLIO EVALUATION & PAUSE PREP)
+    # 17. 5PS — I CHECK MY PROGRESS (PORTFOLIO EVALUATION & PAUSE PREP — IDENTICAL KS3 PP. 73-79 SEQUENCE PACK)
     if bp_id == "5ps-check-progress":
+        eval_pack = get_official_5ps_sequence_eval_pack(seq.get("id", ""))
+        ev_script = eval_pack["listening_script"] if eval_pack else script
+        ev_ctx = eval_pack["listening_context"] if eval_pack else f"Context for {clean_topic}."
+        ev_lt1 = eval_pack["listening_task1"] if eval_pack else f"Task 1: Listen and circle True or False: {tf_items}"
+        ev_lt2 = eval_pack["listening_task2"] if eval_pack else "Task 2: Match the spoken clues to the correct picture."
+        ev_lkey = eval_pack["listening_key"] if eval_pack else tf_key
+        ev_reading = eval_pack["reading_text"] if eval_pack else passage
+        ev_rt1 = eval_pack["reading_task1"] if eval_pack else f"Task 1: Choose the best title for {clean_topic}."
+        ev_rt2 = eval_pack["reading_task2"] if eval_pack else "Task 2: Complete the details table from the text."
+        ev_rkey = eval_pack["reading_key"] if eval_pack else detail_key
+        ev_form = eval_pack["writing_form"] if eval_pack else form1
+        ev_wprompt = eval_pack["writing_prompt"] if eval_pack else f"Write a short ~{w_words}-word message from the form."
+        ev_wmodel = eval_pack["model_message"] if eval_pack else model_message
+        ev_rw = int(eval_pack["reading_word_target"]) if eval_pack else r_words
+        ev_ww = int(eval_pack["writing_word_target"]) if eval_pack else w_words
+
         if "stage 1" in stage_lower:
             return (
-                f"Activity 1 (Portfolio Retrieval & Listening Script — 2 Passes): Learners retrieve their 'I Get Ready' sheets from personal portfolios; teacher reads/plays the sequence evaluation dialogue twice:\n"
-                f"Listening Script: {script}\n"
-                f"Activity 2 (Listening Evaluation Task): Learners complete the listening check independently to measure progress:\n"
-                f"Task 1: Listen and circle True or False: {tf_items}\n"
-                f"Answer Key: {tf_key}\n"
-                f'T: "Listen calmly twice and circle T or F — show how much you have progressed!" | Ls: Complete Task 1 independently.'
+                f"Activity 1 (Portfolio Retrieval & Same 'I Get Ready' Listening Script — 2 Passes, {eval_pack['guide_pages'] if eval_pack else 'KS3'}): Learners retrieve their 'I Get Ready' sheets from personal portfolios; teacher re-introduces the exact same listening context ({ev_ctx}) and reads the exact same sequence script twice:\n"
+                f"Listening Script: {ev_script}\n"
+                f"Activity 2 (Same Listening Evaluation Tasks): Learners re-complete the exact same listening tasks independently to measure sequence progress:\n"
+                f"{ev_lt1}\n"
+                f"{ev_lt2}\n"
+                f"Answer Key: {ev_lkey}\n"
+                f'T: "Listen calmly twice and re-do the exact same Tasks 1 and 2 from \'I Get Ready\' — show everything you learnt during this sequence!" | Ls: Complete Tasks 1 and 2 independently.'
             )
         if "stage 2" in stage_lower:
             return (
-                f"Activity 1 (Reading Evaluation Text — ~{r_words} words): Learners read the evaluation text silently, then 3 volunteers read aloud for decoding check:\n"
-                f'Reading Text: "{passage}"\n'
-                f"Activity 2 (Overall-Idea & Detail-Finding Tasks): Learners complete both comprehension tasks independently:\n"
-                f"Task 1 (Overall Idea): Circle the best title: A) Classroom Objects  B) {clean_topic}  C) School Rules\n"
-                f"Task 2 (Details): Complete the summary [ Who/Where: ____ | Key Details: ____ , ____ ]\n"
-                f"Answer Key: Title B | {detail_key}\n"
-                f'T: "Read carefully and underline the exact words in the text that prove your answer!" | Ls: Complete Tasks 1 and 2.'
+                f"Activity 1 (Same 'I Get Ready' Reading Text — ~{ev_rw} words): Learners read the exact same sequence evaluation text silently, then 3 volunteers read aloud to assess decoding progress:\n"
+                f'Reading Text: "{ev_reading}"\n'
+                f"Activity 2 (Same Overall-Idea & Detail-Finding Tasks): Learners re-complete the exact same two reading comprehension tasks independently:\n"
+                f"{ev_rt1}\n"
+                f"{ev_rt2}\n"
+                f"Answer Key: {ev_rkey}\n"
+                f'T: "Read carefully and underline the exact words in the text that prove your answers!" | Ls: Complete Tasks 1 and 2 independently.'
             )
         if "stage 3" in stage_lower:
             return (
-                f"Activity 1 (Evaluation Form Prompt): Display the sequence evaluation form on the board and verify the 4 boxes briefly:\n"
-                f"Model Form: {form1}\n"
-                f"Activity 2 (Independent ~{w_words}-Word Message Production): Learners transform the form notes into a neat ~{w_words}-word message checking capitals, full stops, and spelling:\n"
-                f'Model Message: "{model_message}"\n'
-                f'T: "Write clear, linked sentences from the form — remember capital letters and full stops!" | Ls: Draft and self-check their short message.'
+                f"Activity 1 (Same 'I Get Ready' Form / Map / Chart Prompt): Re-display the exact same sequence writing form/map/chart and verify the prompt briefly:\n"
+                f"Model Form: {ev_form}\n"
+                f"Task 1: {ev_wprompt}\n"
+                f"Activity 2 (Independent ~{ev_ww}-Word Message Production): Learners apply all sequence resources (capitalization, punctuation, spelling, word order, joined handwriting) to produce their final ~{ev_ww}-word message:\n"
+                f'Model Message: "{ev_wmodel}"\n'
+                f'T: "Write clear, accurate sentences from the form — check capital letters, full stops, and spelling!" | Ls: Draft and self-check their final short message.'
             )
         if "stage 4" in stage_lower:
             return (
-                f"Activity 1 (Portfolio Comparison & Sample Collection): Teacher collects sheets, compares against 'I Get Ready' baselines, and sorts samples into 3 groups for the upcoming 2-hour Pause remediation:\n"
-                f"Pause Rubric: Fast (accurate decoding & full ~{w_words}-word message -> enrichment) | Average (minor spelling/punctuation -> guided practice) | Slow (word-order/decoding gaps -> targeted phonics & scaffolding).\n"
-                f"Activity 2 (Supportive Feedback): Praise every pupil's visible progress from 'I Get Ready' and build confidence for the Pause remediation session.\n"
-                f'T: "Look at how much better your work is compared to the start of the sequence — well done, everyone!" | Ls: File work in portfolios and show smiley confidence cards.'
+                f"Activity 1 (Portfolio Comparison vs. 'I Get Ready' & Sample Collection): Teacher collects sheets, compares each learner's final work against their dated 'I Get Ready' baseline, and sorts samples into 3 groups for the upcoming 2-hour Pause remediation:\n"
+                f"Pause Rubric: Fast (accurate decoding & full ~{ev_ww}-word message -> enrichment) | Average (minor spelling/punctuation -> guided practice) | Slow (word-order/decoding gaps -> targeted phonics & scaffolding).\n"
+                f"Activity 2 (Supportive Progress Feedback): Celebrate learners' visible growth across the whole sequence from 'I Get Ready' to 'I Check My Progress'.\n"
+                f'T: "Compare today\'s sheet with your \'I Get Ready\' sheet — look how much you learnt in this sequence! Well done, everyone!" | Ls: File work in portfolios and show smiley confidence cards.'
             )
 
     # Fallback enriched procedure for any unmatched stage
@@ -4563,6 +4774,38 @@ def build_system_prompt(
     if pack.get("chunks"):
         model_chunks_hint = f"\n- Official Model Chunks / Target Sentences: {' | '.join(pack['chunks'])}"
 
+    eval_pack = (
+        get_official_5ps_sequence_eval_pack(seq["id"])
+        if bp["id"] in ("5ps-get-ready", "5ps-check-progress")
+        else None
+    )
+    eval_lock_block = ""
+    if eval_pack:
+        role_desc = (
+            "INITIAL SITUATION (pre-test at the START of the sequence: ungraded diagnostic baseline; learners file dated sheets in personal portfolios)"
+            if bp["id"] == "5ps-get-ready"
+            else "END-OF-SEQUENCE EVALUATION (post-test at the END of the sequence: learners retrieve 'I Get Ready' portfolio sheets, re-take the EXACT SAME tasks to show everything learned across the WHOLE sequence, and teacher groups Fast/Average/Slow gaps for the 2-hour Pause)"
+        )
+        eval_lock_block = (
+            f"\n\nMANDATORY MATCHED KS3 SEQUENCE EVALUATION PACK ({eval_pack['guide_pages']} — LOCKED VERBATIM):\n"
+            f"- CRITICAL PRE-TEST / POST-TEST RULE: 'I Get Ready' and 'I Check My Progress' MUST share the EXACT SAME sequence-wide Listening Script, Reading Text, Comprehension Tasks, and Writing Form/Map/Chart covering the ENTIRE sequence ({eval_pack['sequence_title']}). DO NOT invent a different dialogue, text, or form!\n"
+            f"- Session Role: {role_desc}\n"
+            f"- Locked Listening Context: {eval_pack['listening_context']}\n"
+            f"- Locked Listening Script (COPY VERBATIM): {eval_pack['listening_script']}\n"
+            f"- Locked Listening Tasks (COPY VERBATIM):\n"
+            f"    {eval_pack['listening_task1']}\n"
+            f"    {eval_pack['listening_task2']}\n"
+            f"    Answer Key: {eval_pack['listening_key']}\n"
+            f"- Locked Reading Text (COPY VERBATIM): {eval_pack['reading_text']}\n"
+            f"- Locked Reading Tasks (COPY VERBATIM):\n"
+            f"    {eval_pack['reading_task1']}\n"
+            f"    {eval_pack['reading_task2']}\n"
+            f"    Answer Key: {eval_pack['reading_key']}\n"
+            f"- Locked Writing Form / Map / Chart (COPY VERBATIM): {eval_pack['writing_form']}\n"
+            f"- Locked Writing Prompt (COPY VERBATIM): {eval_pack['writing_prompt']}\n"
+            f"- Model Expected Message: {eval_pack['model_message']}"
+        )
+
     official_target_comp = get_official_target_competence(g, bp["id"])
     user_prompt = (
         f"Design a real, classroom-ready {duration_minutes}-minute Algerian Primary English lesson plan directly achieving the locked Official Session Objective below:\n"
@@ -4576,7 +4819,7 @@ def build_system_prompt(
         f"- Target Vocabulary (use these concrete words in scripts, songs, drills & tasks): {', '.join(clean_vocab_list)}\n"
         f"- Target Language Chunks (teach implicitly — zero grammar labels): {scrub_learner_meta_terms('; '.join(sec['implicit_grammar']))}{model_chunks_hint}\n"
         f"- Session Phonics / Mechanics Focus: {session_phonics}\n"
-        f"- Reading Word Target: ~{sec['reading_word_target']} words | Writing Target: {writing_target_desc}{oral_only_banner}\n\n"
+        f"- Reading Word Target: ~{sec['reading_word_target']} words | Writing Target: {writing_target_desc}{oral_only_banner}{eval_lock_block}\n\n"
         f"MANDATORY ORDERED STAGES (MUST SUM TO {duration_minutes} MINUTES — MATCH EACH STAGE'S DIDACTIC GUIDE ACTIVITY COUNT & PHASES AUTOMATICALLY):\n{stages_guide}\n"
     )
 
@@ -4904,6 +5147,18 @@ def validate_and_normalize_lesson_plan(
                 target_total=duration_minutes,
                 guide_stages=bp["stages"],
             )
+
+    # Guarantee 5PS 'I Get Ready' and 'I Check My Progress' ALWAYS share the exact same
+    # official KS3 pp. 73-79 sequence-wide script, reading text, and writing form/chart.
+    if bp["id"] in ("5ps-get-ready", "5ps-check-progress"):
+        eval_pack = get_official_5ps_sequence_eval_pack(baseline["meta"]["sequence_id"])
+        if eval_pack:
+            all_stage_text = "\n".join(s.get("procedure", "") for s in result["stages"]).lower()
+            listen_anchor = eval_pack["listening_script"][:35].lower()
+            read_anchor = eval_pack["reading_text"][:35].lower()
+            form_anchor = eval_pack["writing_form"][:28].lower()
+            if not (listen_anchor in all_stage_text and read_anchor in all_stage_text and form_anchor in all_stage_text):
+                result["stages"] = copy.deepcopy(baseline["stages"])
 
     # Gamification sanitization
     raw_gam = raw_data.get("gamification")

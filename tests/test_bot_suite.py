@@ -1757,3 +1757,63 @@ def test_official_session_objectives_catalog_and_gemma4_prompt_injection():
         )
         assert expected_tc_snippet in norm["header"]["target_competence"]
         assert "Paraphrased informal competence" not in norm["header"]["target_competence"]
+
+
+def test_5ps_get_ready_and_check_my_progress_share_exact_ks3_sequence_tasks():
+    """Verify 5PS 'I Get Ready' and 'I Check My Progress' share the EXACT same KS3 pp. 73-79 sequence pack."""
+    seq_pairs = (
+        ("5ps-seq-1", "5ps-s1-1", "5ps-s1-2", "Djaouad", "Uncle Sofiane", "Sophia"),
+        ("5ps-seq-2", "5ps-s2-1", "5ps-s2-2", "Akram", "Mohamed", "Toy shop"),
+        ("5ps-seq-3", "5ps-s3-1", "5ps-s3-2", "Oran", "Djurdjura Mountains", "Fly my kite"),
+    )
+    for seq_id, sec1_id, sec2_id, listen_key, read_key, write_key in seq_pairs:
+        pack = didactic_rules.get_official_5ps_sequence_eval_pack(seq_id)
+        assert pack is not None
+
+        get_ready = didactic_rules.build_default_lesson_plan("5PS", seq_id, sec1_id, "5ps-get-ready")
+        check_prog = didactic_rules.build_default_lesson_plan("5PS", seq_id, sec2_id, "5ps-check-progress")
+
+        # Exact same official KS3 script, reading text, and writing form in BOTH sessions
+        gr_all = "\n".join(s["procedure"] for s in get_ready["stages"])
+        cp_all = "\n".join(s["procedure"] for s in check_prog["stages"])
+        for exact_piece in (
+            pack["listening_script"],
+            pack["listening_task1"],
+            pack["listening_task2"],
+            pack["reading_text"],
+            pack["reading_task1"],
+            pack["reading_task2"],
+            pack["writing_form"],
+            pack["writing_prompt"],
+            listen_key,
+            read_key,
+            write_key,
+        ):
+            assert exact_piece in gr_all, f"Missing {exact_piece!r} in {seq_id} I Get Ready"
+            assert exact_piece in cp_all, f"Missing {exact_piece!r} in {seq_id} I Check My Progress"
+
+        # Prompts for BOTH sessions lock the exact same KS3 pack verbatim
+        _, gr_usr = didactic_rules.build_system_prompt("5PS", seq_id, sec1_id, "5ps-get-ready", "")
+        _, cp_usr = didactic_rules.build_system_prompt("5PS", seq_id, sec2_id, "5ps-check-progress", "")
+        assert "MANDATORY MATCHED KS3 SEQUENCE EVALUATION PACK" in gr_usr
+        assert "MANDATORY MATCHED KS3 SEQUENCE EVALUATION PACK" in cp_usr
+        assert pack["listening_script"] in gr_usr and pack["listening_script"] in cp_usr
+        assert pack["reading_text"] in gr_usr and pack["reading_text"] in cp_usr
+        assert pack["writing_form"] in gr_usr and pack["writing_form"] in cp_usr
+
+        # If an LLM drifts and invents a different dialogue/text, normalizer restores the exact KS3 tasks
+        drifting_llm = {
+            "stages": [
+                {"minutes": 12, "stage": "Stage 1", "procedure": 'Activity 1: Random invented dialogue. T: "Hi!" | Ls: "Hi!"'},
+                {"minutes": 13, "stage": "Stage 2", "procedure": 'Activity 1: Random invented text. T: "Read!" | Ls: "Ok!"'},
+                {"minutes": 13, "stage": "Stage 3", "procedure": 'Activity 1: Random invented form. T: "Write!" | Ls: "Ok!"'},
+                {"minutes": 7, "stage": "Stage 4", "procedure": 'Activity 1: Wrap up. T: "Done!" | Ls: "Done!"'},
+            ]
+        }
+        enforced = didactic_rules.validate_and_normalize_lesson_plan(
+            drifting_llm, "5PS", seq_id, sec2_id, "5ps-check-progress"
+        )
+        enforced_all = "\n".join(s["procedure"] for s in enforced["stages"])
+        assert pack["listening_script"] in enforced_all
+        assert pack["reading_text"] in enforced_all
+        assert pack["writing_form"] in enforced_all
