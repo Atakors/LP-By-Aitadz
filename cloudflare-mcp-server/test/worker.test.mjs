@@ -548,13 +548,45 @@ test("tools/call extract_document_from_image short-circuits on Cloudflare 4006 q
     assert.ok(capturedGeminiUrl.includes("/models/gemini-2.5-flash:generateContent"));
     assert.equal(capturedGeminiHeaders["x-goog-api-key"], "AIza-test-secret-key");
     assert.equal(capturedGeminiBody.generationConfig.thinkingConfig.thinkingBudget, 0);
-    assert.equal(capturedGeminiBody.contents[0].parts[1].inline_data.mime_type, "image/png");
+    assert.equal(capturedGeminiBody.contents[0].parts[1].inlineData.mimeType, "image/png");
 
     const doc = body.result.structuredContent;
     assert.equal(doc._source, "gemini_api");
     assert.equal(doc._model, "gemini-2.5-flash");
     assert.equal(doc.title, "My Illustrated School Worksheet");
     assert.equal(doc.illustration_count, 1);
+
+    // Also verify AQ.* Vertex AI Express Mode keys route to aiplatform.googleapis.com first
+    let aqUrl = "";
+    globalThis.fetch = async (url) => {
+      aqUrl = String(url);
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "# Express Worksheet\n\n1. Tick the box." }] } }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    };
+    const resAq = await worker.fetch(
+      makeMcpRequest(
+        {
+          jsonrpc: "2.0",
+          id: "vision-aq-vertex-express",
+          method: "tools/call",
+          params: {
+            name: "extract_document_from_image",
+            arguments: { image_data_uri: tinyPngDataUri, filename: "aq.png" },
+          },
+        },
+        authHeaders
+      ),
+      { ...mockEnv, GEMINI_API_KEY: "AQ.Ab8RN6-test-express-key" }
+    );
+    assert.equal(resAq.status, 200);
+    assert.ok(aqUrl.includes("aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent"));
+    const bodyAq = await resAq.json();
+    assert.equal(bodyAq.result.structuredContent._source, "gemini_api");
+    assert.equal(bodyAq.result.structuredContent.title, "Express Worksheet");
   } finally {
     globalThis.fetch = originalFetch;
   }

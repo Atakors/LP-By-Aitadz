@@ -829,9 +829,15 @@ async function callGeminiApi({
   temperature = 0.2,
   maxOutputTokens = 4096,
 }) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent`;
+  const trimmedKey = String(apiKey || "").trim();
+  const encodedModel = encodeURIComponent(model);
+  const devEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`;
+  const vertexExpressEndpoint = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent`;
+  // Google AI Studio AQ.* keys may target Vertex AI Express Mode or Generative Language API
+  const endpoints = trimmedKey.startsWith("AQ.")
+    ? [vertexExpressEndpoint, devEndpoint]
+    : [devEndpoint, vertexExpressEndpoint];
+
   const parts = [];
   if (userText) {
     parts.push({ text: userText });
@@ -842,8 +848,8 @@ async function callGeminiApi({
       throw new Error("Invalid base64 image_data_uri for Gemini Vision.");
     }
     parts.push({
-      inline_data: {
-        mime_type: parsedImg.mimeType,
+      inlineData: {
+        mimeType: parsedImg.mimeType,
         data: parsedImg.data,
       },
     });
@@ -863,36 +869,42 @@ async function callGeminiApi({
     generationConfig,
   };
   if (systemPrompt) {
-    body.system_instruction = { parts: [{ text: systemPrompt }] };
+    body.systemInstruction = { parts: [{ text: systemPrompt }] };
   }
 
-  const resp = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": String(apiKey).trim(),
-    },
-    body: JSON.stringify(body),
-  });
-  if (!resp.ok) {
+  const endpointErrors = [];
+  for (const endpoint of endpoints) {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": trimmedKey,
+      },
+      body: JSON.stringify(body),
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      const respParts = data?.candidates?.[0]?.content?.parts;
+      if (!Array.isArray(respParts)) {
+        return "";
+      }
+      return respParts
+        .filter((p) => typeof p?.text === "string")
+        .map((p) => p.text)
+        .join("")
+        .trim();
+    }
     let errSnippet = "";
     try {
-      errSnippet = (await resp.text()).slice(0, 220);
+      errSnippet = (await resp.text()).replace(/\s+/g, " ").slice(0, 180);
     } catch {
       errSnippet = "";
     }
-    throw new Error(`Gemini HTTP ${resp.status}: ${errSnippet}`);
+    const hostTag = endpoint.includes("aiplatform") ? "vertex_express" : "gemini_dev";
+    endpointErrors.push(`${hostTag} HTTP ${resp.status}: ${errSnippet}`);
   }
-  const data = await resp.json();
-  const respParts = data?.candidates?.[0]?.content?.parts;
-  if (!Array.isArray(respParts)) {
-    return "";
-  }
-  return respParts
-    .filter((p) => typeof p?.text === "string")
-    .map((p) => p.text)
-    .join("")
-    .trim();
+
+  throw new Error(endpointErrors.join(" | "));
 }
 
 async function runLessonGeneration(args, env = {}) {
@@ -964,10 +976,11 @@ async function runLessonGeneration(args, env = {}) {
           errors.push(`unparseable(${rawPreview})`);
         } catch (err) {
           const msg = String(err?.message || err);
-          errors.push(msg);
           if (isWorkersAiQuotaError(msg)) {
+            errors.push("workers_ai:4006_daily_quota");
             break;
           }
+          errors.push(msg);
         }
       }
     } else if (!preferGemini) {
@@ -977,6 +990,7 @@ async function runLessonGeneration(args, env = {}) {
     // 3. Automatic failover to Google Gemini API (e.g. when Workers AI hits daily 4006 neuron cap)
     if (!extractJsonObject(rawModelOutput) && env.GEMINI_API_KEY) {
       const geminiModel = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+      activeModel = geminiModel;
       try {
         const geminiText = await callGeminiApi({
           apiKey: env.GEMINI_API_KEY,
@@ -989,13 +1003,12 @@ async function runLessonGeneration(args, env = {}) {
         });
         if (extractJsonObject(geminiText)) {
           rawModelOutput = geminiText;
-          activeModel = geminiModel;
           sourceTag = "gemini_api";
         } else {
-          errors.push(`${geminiModel}: unparseable(${geminiText.slice(0, 140)})`);
+          errors.unshift(`${geminiModel}: unparseable(${geminiText.slice(0, 140)})`);
         }
       } catch (err) {
-        errors.push(`${geminiModel}: ${String(err?.message || err)}`);
+        errors.unshift(`${geminiModel}: ${String(err?.message || err)}`);
       }
     }
 
@@ -1201,10 +1214,11 @@ async function runImageToDocumentExtraction(args, env = {}) {
           errors.push(`${attempt.model}: empty(${rawPreview})`);
         } catch (err) {
           const msg = String(err?.message || err);
-          errors.push(`${attempt.model}: ${msg}`);
           if (isWorkersAiQuotaError(msg)) {
+            errors.push(`${attempt.model}:4006_daily_quota`);
             break;
           }
+          errors.push(`${attempt.model}: ${msg}`);
         }
       }
     } else if (!preferGemini) {
@@ -1214,6 +1228,7 @@ async function runImageToDocumentExtraction(args, env = {}) {
     // Automatic failover to Google Gemini Vision API (e.g. when Workers AI hits daily 4006 neuron cap)
     if (!extractedMd && env.GEMINI_API_KEY) {
       const geminiModel = env.GEMINI_VISION_MODEL || env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+      activeModel = geminiModel;
       try {
         const geminiText = await callGeminiApi({
           apiKey: env.GEMINI_API_KEY,
@@ -1229,13 +1244,12 @@ async function runImageToDocumentExtraction(args, env = {}) {
         const md = extractMarkdownText(geminiText);
         if (md && md.length >= 8) {
           extractedMd = md;
-          activeModel = geminiModel;
           sourceTag = "gemini_api";
         } else {
-          errors.push(`${geminiModel}: empty(${geminiText.slice(0, 120)})`);
+          errors.unshift(`${geminiModel}: empty(${geminiText.slice(0, 120)})`);
         }
       } catch (err) {
-        errors.push(`${geminiModel}: ${String(err?.message || err)}`);
+        errors.unshift(`${geminiModel}: ${String(err?.message || err)}`);
       }
     }
 
