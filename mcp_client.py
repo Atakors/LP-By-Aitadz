@@ -103,7 +103,7 @@ def extract_json_payload(raw_text: Any) -> Optional[Dict[str, Any]]:
     """
     if isinstance(raw_text, dict):
         # 1. Direct lesson-plan or extracted-document payload
-        if any(k in raw_text for k in ("header", "stages", "whiteboard_layout", "blocks")):
+        if any(k in raw_text for k in ("header", "stages", "whiteboard_layout", "blocks", "markdown")):
             return raw_text
 
         # 2. MCP JSON-RPC 2.0 envelope: {"jsonrpc": "2.0", "result": {...}}
@@ -497,12 +497,15 @@ class CloudflareMCPClient:
 
         if not isinstance(raw_doc, dict):
             return {
+                "format": "markdown",
+                "markdown": "",
                 "title": "",
                 "subtitle": "",
                 "language": "auto",
                 "direction": "ltr",
                 "filename": filename,
                 "blocks": [],
+                "illustration_count": 0,
                 "_source": "fallback",
             }
         return raw_doc

@@ -1607,21 +1607,611 @@ def _has_arabic_chars(text: str) -> bool:
     return bool(re.search(r"[\u0600-\u06FF]", text or ""))
 
 
+_IMG_TAG_RE = re.compile(
+    r"\[\[IMG:\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:\|\s*([^\]]*))?\]\]",
+    re.IGNORECASE,
+)
+_INLINE_MD_RE = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)")
+_MD_TABLE_SEP_RE = re.compile(r"^\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?$")
+
+
+def _load_rgb_source_image(source_image_path: Optional[str]) -> Optional[Any]:
+    """Load and EXIF-orient the uploaded worksheet image once for illustration cropping."""
+    if not source_image_path or not os.path.exists(source_image_path):
+        return None
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(source_image_path) as img:
+            img = ImageOps.exif_transpose(img)
+            if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+                rgba = img.convert("RGBA")
+                bg = Image.new("RGB", rgba.size, (255, 255, 255))
+                bg.paste(rgba, mask=rgba.split()[-1])
+                return bg
+            return img.convert("RGB")
+    except Exception:
+        return None
+
+
+def _crop_illustration_from_image(
+    source_img: Any,
+    ymin: int,
+    xmin: int,
+    ymax: int,
+    xmax: int,
+    out_path: str,
+) -> Optional[Tuple[str, int, int]]:
+    """
+    Crop a single illustration from `source_img` using normalized 0-1000 [ymin, xmin, ymax, xmax]
+    coordinates, guarding against degenerate or whole-page crops and trimming excess white margin.
+    Returns (out_path, width_px, height_px) or None if invalid.
+    """
+    if source_img is None:
+        return None
+    w, h = source_img.size
+    if w < 20 or h < 20:
+        return None
+
+    y0_n, y1_n = min(ymin, ymax), max(ymin, ymax)
+    x0_n, x1_n = min(xmin, xmax), max(xmin, xmax)
+    y0_n = max(0, min(1000, y0_n))
+    y1_n = max(0, min(1000, y1_n))
+    x0_n = max(0, min(1000, x0_n))
+    x1_n = max(0, min(1000, x1_n))
+
+    area_ratio = ((y1_n - y0_n) / 1000.0) * ((x1_n - x0_n) / 1000.0)
+    if area_ratio <= 0.0005 or area_ratio > 0.85:
+        return None
+
+    pad_x = max(2, int(w * 0.008))
+    pad_y = max(2, int(h * 0.008))
+    x0 = max(0, int((x0_n / 1000.0) * w) - pad_x)
+    y0 = max(0, int((y0_n / 1000.0) * h) - pad_y)
+    x1 = min(w, int((x1_n / 1000.0) * w) + pad_x)
+    y1 = min(h, int((y1_n / 1000.0) * h) + pad_y)
+
+    if (x1 - x0) < 18 or (y1 - y0) < 18:
+        return None
+
+    cropped = source_img.crop((x0, y0, x1, y1))
+    try:
+        from PIL import Image, ImageChops
+
+        white_bg = Image.new("RGB", cropped.size, (255, 255, 255))
+        diff = ImageChops.difference(cropped, white_bg).convert("L")
+        # Threshold near-white compression noise before computing tight bounding box
+        mask = diff.point(lambda p: 255 if p > 18 else 0)
+        bbox = mask.getbbox()
+        if bbox:
+            bx0, by0, bx1, by1 = bbox
+            cw, ch = cropped.size
+            margin = 6
+            cropped = cropped.crop(
+                (
+                    max(0, bx0 - margin),
+                    max(0, by0 - margin),
+                    min(cw, bx1 + margin),
+                    min(ch, by1 + margin),
+                )
+            )
+    except Exception:
+        pass
+
+    cropped.save(out_path, format="PNG", optimize=True)
+    return out_path, cropped.size[0], cropped.size[1]
+
+
+def _add_markdown_inline_runs(
+    paragraph: Any,
+    text: str,
+    font_size: float = 10.2,
+    base_color: RGBColor = COLOR_TEXT_DARK,
+    base_bold: bool = False,
+) -> None:
+    """Render inline Markdown (**bold**, *italic*, `code`, [ ] -> ☐) into Word runs."""
+    clean = re.sub(r"\[\s*\]", "☐", text or "")
+    clean = re.sub(r"\[[xX]\]", "☑", clean)
+    pos = 0
+    for m in _INLINE_MD_RE.finditer(clean):
+        if m.start() > pos:
+            r = paragraph.add_run(clean[pos : m.start()])
+            r.bold = base_bold
+            r.font.name = FONT_FAMILY
+            r.font.size = Pt(font_size)
+            r.font.color.rgb = base_color
+        tok = m.group(0)
+        if tok.startswith("**") and tok.endswith("**"):
+            r = paragraph.add_run(tok[2:-2])
+            r.bold = True
+            r.font.name = FONT_FAMILY
+            r.font.size = Pt(font_size)
+            r.font.color.rgb = COLOR_DEEP_NAVY if base_color == COLOR_TEXT_DARK else base_color
+        elif tok.startswith("*") and tok.endswith("*"):
+            r = paragraph.add_run(tok[1:-1])
+            r.bold = base_bold
+            r.italic = True
+            r.font.name = FONT_FAMILY
+            r.font.size = Pt(font_size)
+            r.font.color.rgb = base_color
+        elif tok.startswith("`") and tok.endswith("`"):
+            r = paragraph.add_run(tok[1:-1])
+            r.bold = True
+            r.font.name = "Consolas"
+            r.font.size = Pt(max(8.5, font_size - 0.5))
+            r.font.color.rgb = COLOR_PRIMARY_BLUE
+        pos = m.end()
+    if pos < len(clean):
+        r = paragraph.add_run(clean[pos:])
+        r.bold = base_bold
+        r.font.name = FONT_FAMILY
+        r.font.size = Pt(font_size)
+        r.font.color.rgb = base_color
+
+
+def _split_markdown_table_row(line: str) -> List[str]:
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|"):
+        stripped = stripped[:-1]
+    # Split only on pipes outside [[IMG: ... | label]] tags
+    cells: List[str] = []
+    buf: List[str] = []
+    bracket_depth = 0
+    i = 0
+    n = len(stripped)
+    while i < n:
+        if stripped[i : i + 2] == "[[":
+            bracket_depth += 1
+            buf.append("[[")
+            i += 2
+            continue
+        if stripped[i : i + 2] == "]]" and bracket_depth > 0:
+            bracket_depth -= 1
+            buf.append("]]")
+            i += 2
+            continue
+        if stripped[i] == "|" and bracket_depth == 0:
+            cells.append("".join(buf).strip())
+            buf = []
+            i += 1
+            continue
+        buf.append(stripped[i])
+        i += 1
+    cells.append("".join(buf).strip())
+    return cells
+
+
+def _insert_fitted_crop(
+    paragraph: Any,
+    crop_info: Tuple[str, int, int],
+    max_width_mm: float,
+    max_height_mm: float = 55.0,
+) -> None:
+    """Insert a cropped illustration into `paragraph` scaled to fit both width and height limits."""
+    path, px_w, px_h = crop_info
+    if px_w <= 0 or px_h <= 0:
+        paragraph.add_run().add_picture(path, width=Mm(max_width_mm))
+        return
+    # Native 96-DPI size in mm, capped to fit cleanly
+    natural_w_mm = (px_w / 96.0) * 25.4
+    natural_h_mm = (px_h / 96.0) * 25.4
+    scale = min(1.0, max_width_mm / natural_w_mm, max_height_mm / natural_h_mm)
+    final_w = max(14.0, natural_w_mm * scale)
+    paragraph.add_run().add_picture(path, width=Mm(final_w))
+
+
+def _render_cell_or_para_with_images(
+    container: Any,
+    raw_text: str,
+    source_img: Any,
+    crop_dir: str,
+    stats: Dict[str, int],
+    max_img_w_mm: float,
+    max_img_h_mm: float = 42.0,
+    is_rtl: bool = False,
+    font_size: float = 9.5,
+    base_color: RGBColor = COLOR_TEXT_DARK,
+    base_bold: bool = False,
+    first_para: Any = None,
+) -> None:
+    """Render text that may contain inline [[IMG: ...]] tags inside a table cell or document."""
+    matches = list(_IMG_TAG_RE.finditer(raw_text or ""))
+    if not matches:
+        p = first_para if first_para is not None else container.add_paragraph()
+        p.paragraph_format.space_before = Pt(0 if first_para is not None else 2)
+        p.paragraph_format.space_after = Pt(0 if first_para is not None else 4)
+        if is_rtl or _has_arabic_chars(raw_text):
+            p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            _apply_rtl_bidi(p)
+        _add_markdown_inline_runs(
+            p, raw_text.strip(), font_size=font_size, base_color=base_color, base_bold=base_bold
+        )
+        return
+
+    used_first = False
+    pos = 0
+    for m in matches:
+        before = raw_text[pos : m.start()].strip()
+        if before:
+            p_b = first_para if (first_para is not None and not used_first) else container.add_paragraph()
+            used_first = True
+            p_b.paragraph_format.space_before = Pt(1)
+            p_b.paragraph_format.space_after = Pt(2)
+            if is_rtl or _has_arabic_chars(before):
+                p_b.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                _apply_rtl_bidi(p_b)
+            _add_markdown_inline_runs(
+                p_b, before, font_size=font_size, base_color=base_color, base_bold=base_bold
+            )
+
+        ymin, xmin, ymax, xmax = int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+        label = (m.group(5) or "").strip()
+        crop_idx = stats["illustrations"] + 1
+        crop_path = os.path.join(crop_dir, f"crop_{crop_idx}.png")
+        crop_info = _crop_illustration_from_image(source_img, ymin, xmin, ymax, xmax, crop_path)
+
+        p_img = first_para if (first_para is not None and not used_first) else container.add_paragraph()
+        used_first = True
+        p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_img.paragraph_format.space_before = Pt(2)
+        p_img.paragraph_format.space_after = Pt(2)
+        if crop_info is not None:
+            stats["illustrations"] += 1
+            _insert_fitted_crop(p_img, crop_info, max_width_mm=max_img_w_mm, max_height_mm=max_img_h_mm)
+        elif label:
+            r_lbl = p_img.add_run(f"[{label}]")
+            r_lbl.italic = True
+            r_lbl.font.name = FONT_FAMILY
+            r_lbl.font.size = Pt(9.0)
+            r_lbl.font.color.rgb = COLOR_TEXT_MUTED
+        pos = m.end()
+
+    after = raw_text[pos:].strip()
+    if after:
+        p_a = first_para if (first_para is not None and not used_first) else container.add_paragraph()
+        p_a.paragraph_format.space_before = Pt(1)
+        p_a.paragraph_format.space_after = Pt(2)
+        if is_rtl or _has_arabic_chars(after):
+            p_a.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            _apply_rtl_bidi(p_a)
+        _add_markdown_inline_runs(
+            p_a, after, font_size=font_size, base_color=base_color, base_bold=base_bold
+        )
+
+
+def _render_markdown_into_docx(
+    doc: Any,
+    markdown_text: str,
+    is_rtl: bool,
+    source_img: Any,
+    crop_dir: str,
+) -> Dict[str, int]:
+    """Deterministically convert structured Markdown + [[IMG: ...]] tags into editable Word elements."""
+    stats = {"blocks": 0, "tables": 0, "illustrations": 0}
+    lines = markdown_text.splitlines()
+    n = len(lines)
+    i = 0
+    seen_title = False
+
+    while i < n:
+        raw_line = lines[i]
+        stripped = raw_line.strip()
+        if not stripped:
+            i += 1
+            continue
+
+        # 1. Horizontal rule (--- or ***)
+        if re.match(r"^(?:-{3,}|\*{3,}|_{3,})$", stripped):
+            p_hr = doc.add_paragraph()
+            p_hr.paragraph_format.space_before = Pt(4)
+            p_hr.paragraph_format.space_after = Pt(4)
+            p_hr._p.get_or_add_pPr().append(
+                parse_xml(
+                    f'<w:pBdr {nsdecls("w")}>'
+                    f'  <w:bottom w:val="single" w:sz="6" w:space="2" w:color="{HEX_BORDER_GRAY}"/>'
+                    f"</w:pBdr>"
+                )
+            )
+            i += 1
+            continue
+
+        # 2. Markdown Headings (#, ##, ###)
+        h_match = re.match(r"^(#{1,3})\s+(.+)$", stripped)
+        if h_match:
+            level = len(h_match.group(1))
+            h_text = h_match.group(2).strip()
+            stats["blocks"] += 1
+            if level == 1 and not seen_title:
+                seen_title = True
+                p_t = doc.add_paragraph()
+                p_t.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p_t.paragraph_format.space_before = Pt(0)
+                p_t.paragraph_format.space_after = Pt(8)
+                if is_rtl or _has_arabic_chars(h_text):
+                    _apply_rtl_bidi(p_t)
+                _add_markdown_inline_runs(p_t, h_text, font_size=14.5, base_color=COLOR_DEEP_NAVY, base_bold=True)
+                p_t._p.get_or_add_pPr().append(
+                    parse_xml(
+                        f'<w:pBdr {nsdecls("w")}>'
+                        f'  <w:bottom w:val="single" w:sz="12" w:space="4" w:color="{HEX_PRIMARY_BLUE}"/>'
+                        f"</w:pBdr>"
+                    )
+                )
+            elif level == 1:
+                _add_section_title(doc, h_text, accent_hex=HEX_PRIMARY_BLUE)
+                if is_rtl or _has_arabic_chars(h_text):
+                    _apply_rtl_bidi(doc.paragraphs[-1])
+            else:
+                p_h = doc.add_paragraph()
+                p_h.paragraph_format.space_before = Pt(8)
+                p_h.paragraph_format.space_after = Pt(3)
+                p_h.paragraph_format.keep_with_next = True
+                if is_rtl or _has_arabic_chars(h_text):
+                    p_h.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                    _apply_rtl_bidi(p_h)
+                _add_markdown_inline_runs(
+                    p_h,
+                    h_text,
+                    font_size=11.5 if level == 2 else 10.5,
+                    base_color=COLOR_PRIMARY_BLUE if level == 2 else COLOR_DEEP_NAVY,
+                    base_bold=True,
+                )
+            i += 1
+            continue
+
+        # 3. Markdown Table block (consecutive lines starting/containing '|')
+        if "|" in stripped and (
+            stripped.startswith("|")
+            or (i + 1 < n and _MD_TABLE_SEP_RE.match(lines[i + 1].strip()))
+        ):
+            table_lines: List[str] = []
+            while i < n and "|" in lines[i].strip():
+                table_lines.append(lines[i].strip())
+                i += 1
+
+            has_sep = len(table_lines) >= 2 and bool(_MD_TABLE_SEP_RE.match(table_lines[1]))
+            parsed_rows: List[List[str]] = []
+            for idx_tl, tl in enumerate(table_lines):
+                if _MD_TABLE_SEP_RE.match(tl):
+                    continue
+                parsed_rows.append(_split_markdown_table_row(tl))
+
+            if parsed_rows:
+                num_cols = max(len(r) for r in parsed_rows)
+                if num_cols > 0:
+                    stats["blocks"] += 1
+                    stats["tables"] += 1
+                    tbl = doc.add_table(rows=len(parsed_rows), cols=num_cols)
+                    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+                    tbl.autofit = False
+                    _set_table_borders(
+                        tbl,
+                        outer_color=HEX_PRIMARY_BLUE,
+                        inner_color=HEX_BORDER_GRAY,
+                        outer_sz=6,
+                        inner_sz=4,
+                    )
+                    col_w = USABLE_WIDTH_MM / float(num_cols)
+                    for r_idx, r_cells in enumerate(parsed_rows):
+                        t_row = tbl.rows[r_idx]
+                        _prevent_row_split(t_row)
+                        is_hdr = has_sep and r_idx == 0
+                        if is_hdr:
+                            _repeat_header_row(t_row)
+                        bg_hex = HEX_PRIMARY_BLUE if is_hdr else (HEX_SOFT_GRAY if r_idx % 2 == 1 else HEX_WHITE)
+                        for c_idx in range(num_cols):
+                            cell = t_row.cells[c_idx]
+                            _set_cell_width_mm(cell, col_w)
+                            _set_cell_shading(cell, bg_hex)
+                            _set_cell_margins(cell, top_dxa=75, bottom_dxa=75, left_dxa=90, right_dxa=90)
+                            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER if is_hdr else WD_ALIGN_VERTICAL.TOP
+                            val = r_cells[c_idx] if c_idx < len(r_cells) else ""
+                            _render_cell_or_para_with_images(
+                                cell,
+                                val,
+                                source_img=source_img,
+                                crop_dir=crop_dir,
+                                stats=stats,
+                                max_img_w_mm=max(16.0, col_w - 6.0),
+                                max_img_h_mm=38.0,
+                                is_rtl=is_rtl,
+                                font_size=9.5,
+                                base_color=COLOR_WHITE if is_hdr else COLOR_TEXT_DARK,
+                                base_bold=is_hdr,
+                                first_para=cell.paragraphs[0],
+                            )
+                    sp = doc.add_paragraph()
+                    sp.paragraph_format.space_before = Pt(0)
+                    sp.paragraph_format.space_after = Pt(4)
+            continue
+
+        # 4. Blockquote / Word Bank Box (> ...)
+        if stripped.startswith(">"):
+            quote_lines: List[str] = []
+            while i < n and lines[i].strip().startswith(">"):
+                quote_lines.append(lines[i].strip().lstrip(">").strip())
+                i += 1
+            q_text = "\n".join(ql for ql in quote_lines if ql)
+            if q_text:
+                stats["blocks"] += 1
+                q_tbl = doc.add_table(rows=1, cols=1)
+                q_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+                q_tbl.autofit = False
+                cell = q_tbl.rows[0].cells[0]
+                _set_cell_width_mm(cell, USABLE_WIDTH_MM)
+                _set_cell_shading(cell, HEX_TINT_BLUE)
+                _set_cell_margins(cell, top_dxa=85, bottom_dxa=85, left_dxa=130, right_dxa=110)
+                _set_cell_borders(
+                    cell,
+                    top=(HEX_BORDER_GRAY, 4, "single"),
+                    bottom=(HEX_BORDER_GRAY, 4, "single"),
+                    right=(HEX_BORDER_GRAY, 4, "single"),
+                    left=(HEX_PRIMARY_BLUE, 18, "single"),
+                )
+                for q_idx, ql in enumerate(quote_lines):
+                    if not ql:
+                        continue
+                    _render_cell_or_para_with_images(
+                        cell,
+                        ql,
+                        source_img=source_img,
+                        crop_dir=crop_dir,
+                        stats=stats,
+                        max_img_w_mm=USABLE_WIDTH_MM - 20.0,
+                        is_rtl=is_rtl,
+                        font_size=10.0,
+                        base_color=COLOR_DEEP_NAVY,
+                        first_para=cell.paragraphs[0] if q_idx == 0 else None,
+                    )
+                sp = doc.add_paragraph()
+                sp.paragraph_format.space_before = Pt(0)
+                sp.paragraph_format.space_after = Pt(4)
+            continue
+
+        # 5. Standalone Illustration Row (1 or more [[IMG: ...]] tags with no other text)
+        only_imgs_leftover = _IMG_TAG_RE.sub("", stripped).strip()
+        row_imgs = list(_IMG_TAG_RE.finditer(stripped))
+        if row_imgs and not only_imgs_leftover:
+            stats["blocks"] += 1
+            if len(row_imgs) == 1:
+                m = row_imgs[0]
+                crop_idx = stats["illustrations"] + 1
+                crop_path = os.path.join(crop_dir, f"crop_{crop_idx}.png")
+                crop_info = _crop_illustration_from_image(
+                    source_img, int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)), crop_path
+                )
+                label = (m.group(5) or "").strip()
+                p_img = doc.add_paragraph()
+                p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p_img.paragraph_format.space_before = Pt(4)
+                p_img.paragraph_format.space_after = Pt(4)
+                if crop_info is not None:
+                    stats["illustrations"] += 1
+                    _insert_fitted_crop(p_img, crop_info, max_width_mm=USABLE_WIDTH_MM * 0.65, max_height_mm=70.0)
+                elif label:
+                    r_l = p_img.add_run(f"[{label}]")
+                    r_l.italic = True
+                    r_l.font.name = FONT_FAMILY
+                    r_l.font.size = Pt(9.5)
+                    r_l.font.color.rgb = COLOR_TEXT_MUTED
+            else:
+                # Render multiple side-by-side illustrations in a clean borderless horizontal grid
+                cols = min(len(row_imgs), 4)
+                grid_rows = (len(row_imgs) + cols - 1) // cols
+                g_tbl = doc.add_table(rows=grid_rows, cols=cols)
+                g_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+                g_tbl.autofit = False
+                _clear_table_borders(g_tbl)
+                col_w = USABLE_WIDTH_MM / float(cols)
+                for idx_im, m in enumerate(row_imgs):
+                    gr, gc = divmod(idx_im, cols)
+                    cell = g_tbl.rows[gr].cells[gc]
+                    _set_cell_width_mm(cell, col_w)
+                    _set_cell_margins(cell, top_dxa=50, bottom_dxa=50, left_dxa=60, right_dxa=60)
+                    cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                    crop_idx = stats["illustrations"] + 1
+                    crop_path = os.path.join(crop_dir, f"crop_{crop_idx}.png")
+                    crop_info = _crop_illustration_from_image(
+                        source_img, int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)), crop_path
+                    )
+                    p_c = cell.paragraphs[0]
+                    p_c.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    p_c.paragraph_format.space_before = Pt(1)
+                    p_c.paragraph_format.space_after = Pt(1)
+                    if crop_info is not None:
+                        stats["illustrations"] += 1
+                        _insert_fitted_crop(p_c, crop_info, max_width_mm=max(18.0, col_w - 6.0), max_height_mm=44.0)
+                    else:
+                        label = (m.group(5) or "").strip()
+                        if label:
+                            r_l = p_c.add_run(f"[{label}]")
+                            r_l.italic = True
+                            r_l.font.name = FONT_FAMILY
+                            r_l.font.size = Pt(9.0)
+                            r_l.font.color.rgb = COLOR_TEXT_MUTED
+                sp = doc.add_paragraph()
+                sp.paragraph_format.space_before = Pt(0)
+                sp.paragraph_format.space_after = Pt(4)
+            i += 1
+            continue
+
+        # 6. Ordered or Unordered List Item
+        ul_match = re.match(r"^(?:[-*•])\s+(.+)$", stripped)
+        ol_match = re.match(r"^(\d+[.)])\s+(.+)$", stripped)
+        if ul_match or ol_match:
+            stats["blocks"] += 1
+            prefix = f"{ol_match.group(1)} " if ol_match else "• "
+            item_txt = ol_match.group(2).strip() if ol_match else ul_match.group(1).strip()
+            p_li = doc.add_paragraph()
+            p_li.paragraph_format.left_indent = Mm(6.0)
+            p_li.paragraph_format.space_before = Pt(1.5)
+            p_li.paragraph_format.space_after = Pt(2.5)
+            if is_rtl or _has_arabic_chars(item_txt):
+                p_li.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                _apply_rtl_bidi(p_li)
+            r_pre = p_li.add_run(prefix)
+            r_pre.bold = True
+            r_pre.font.name = FONT_FAMILY
+            r_pre.font.size = Pt(10.2)
+            r_pre.font.color.rgb = COLOR_PRIMARY_BLUE
+            if _IMG_TAG_RE.search(item_txt):
+                _render_cell_or_para_with_images(
+                    doc,
+                    item_txt,
+                    source_img=source_img,
+                    crop_dir=crop_dir,
+                    stats=stats,
+                    max_img_w_mm=65.0,
+                    is_rtl=is_rtl,
+                    font_size=10.2,
+                    first_para=p_li,
+                )
+            else:
+                _add_markdown_inline_runs(p_li, item_txt, font_size=10.2)
+            i += 1
+            continue
+
+        # 7. Standard Paragraph (may also include inline [[IMG: ...]])
+        stats["blocks"] += 1
+        _render_cell_or_para_with_images(
+            doc,
+            stripped,
+            source_img=source_img,
+            crop_dir=crop_dir,
+            stats=stats,
+            max_img_w_mm=USABLE_WIDTH_MM * 0.6,
+            is_rtl=is_rtl,
+            font_size=10.5,
+        )
+        i += 1
+
+    return stats
+
+
 def build_converted_image_docx(
     doc_data: Optional[Dict[str, Any]],
     output_path: Optional[str] = None,
     source_image_path: Optional[str] = None,
+    allow_image_fallback: bool = True,
+    stats_out: Optional[Dict[str, int]] = None,
 ) -> str:
     """
-    Build a print-ready A4 editable Microsoft Word (.docx) document from structured
-    Gemma 4 Vision JSON (title, subtitle, headings, paragraphs, lists, tables).
-    Falls back cleanly to embedding `source_image_path` if no editable text blocks were extracted.
+    Build a print-ready A4 editable Microsoft Word (.docx) document from either:
+      - Structured Markdown + [[IMG: ymin, xmin, ymax, xmax | label]] illustration tags
+        (crops each illustration from `source_image_path` and embeds it inline/in tables), OR
+      - Legacy structured blocks JSON (title, subtitle, headings, paragraphs, lists, tables).
+    If `allow_image_fallback` is False and no editable content was extracted, raises ValueError.
     """
+    import shutil
+
     safe_data = _sanitize_xml_data(doc_data if isinstance(doc_data, dict) else {})
+    markdown_text = str(safe_data.get("markdown") or "").strip()
     title = str(safe_data.get("title") or "").strip()
     subtitle = str(safe_data.get("subtitle") or "").strip()
     direction = str(safe_data.get("direction") or "ltr").strip().lower()
-    is_rtl = direction == "rtl" or _has_arabic_chars(title)
+    is_rtl = direction == "rtl" or _has_arabic_chars(title or markdown_text[:200])
     blocks: List[Dict[str, Any]] = (
         safe_data.get("blocks") if isinstance(safe_data.get("blocks"), list) else []
     )
@@ -1650,264 +2240,295 @@ def build_converted_image_docx(
         "right": WD_ALIGN_PARAGRAPH.RIGHT,
     }
 
-    # Optional clean document title header
-    if title:
-        p_title = doc.add_paragraph()
-        p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_title.paragraph_format.space_before = Pt(0)
-        p_title.paragraph_format.space_after = Pt(4 if subtitle else 10)
-        if is_rtl or _has_arabic_chars(title):
-            _apply_rtl_bidi(p_title)
-        r_title = p_title.add_run(title)
-        r_title.bold = True
-        r_title.font.name = FONT_FAMILY
-        r_title.font.size = Pt(15.0)
-        r_title.font.color.rgb = COLOR_DEEP_NAVY
+    crop_dir = tempfile.mkdtemp(prefix="aitadz_crops_")
+    rendered_stats = {"blocks": 0, "tables": 0, "illustrations": 0}
+    rendered_any_block = False
 
-        p_pr = p_title._p.get_or_add_pPr()
-        if not subtitle:
-            p_pr.append(
-                parse_xml(
-                    f'<w:pBdr {nsdecls("w")}>'
-                    f'  <w:bottom w:val="single" w:sz="12" w:space="4" w:color="{HEX_PRIMARY_BLUE}"/>'
-                    f"</w:pBdr>"
-                )
+    try:
+        if markdown_text:
+            source_img = _load_rgb_source_image(source_image_path)
+            rendered_stats = _render_markdown_into_docx(
+                doc,
+                markdown_text=markdown_text,
+                is_rtl=is_rtl,
+                source_img=source_img,
+                crop_dir=crop_dir,
             )
+            rendered_any_block = rendered_stats["blocks"] > 0
+        else:
+            # Legacy JSON blocks path (kept for full backward compatibility)
+            if title:
+                p_title = doc.add_paragraph()
+                p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p_title.paragraph_format.space_before = Pt(0)
+                p_title.paragraph_format.space_after = Pt(4 if subtitle else 10)
+                if is_rtl or _has_arabic_chars(title):
+                    _apply_rtl_bidi(p_title)
+                r_title = p_title.add_run(title)
+                r_title.bold = True
+                r_title.font.name = FONT_FAMILY
+                r_title.font.size = Pt(15.0)
+                r_title.font.color.rgb = COLOR_DEEP_NAVY
 
-    if subtitle:
-        p_sub = doc.add_paragraph()
-        p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_sub.paragraph_format.space_before = Pt(0)
-        p_sub.paragraph_format.space_after = Pt(10)
-        if is_rtl or _has_arabic_chars(subtitle):
-            _apply_rtl_bidi(p_sub)
-        r_sub = p_sub.add_run(subtitle)
-        r_sub.italic = True
-        r_sub.font.name = FONT_FAMILY
-        r_sub.font.size = Pt(10.5)
-        r_sub.font.color.rgb = COLOR_TEXT_MUTED
-        p_pr = p_sub._p.get_or_add_pPr()
-        p_pr.append(
+                p_pr = p_title._p.get_or_add_pPr()
+                if not subtitle:
+                    p_pr.append(
+                        parse_xml(
+                            f'<w:pBdr {nsdecls("w")}>'
+                            f'  <w:bottom w:val="single" w:sz="12" w:space="4" w:color="{HEX_PRIMARY_BLUE}"/>'
+                            f"</w:pBdr>"
+                        )
+                    )
+
+            if subtitle:
+                p_sub = doc.add_paragraph()
+                p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p_sub.paragraph_format.space_before = Pt(0)
+                p_sub.paragraph_format.space_after = Pt(10)
+                if is_rtl or _has_arabic_chars(subtitle):
+                    _apply_rtl_bidi(p_sub)
+                r_sub = p_sub.add_run(subtitle)
+                r_sub.italic = True
+                r_sub.font.name = FONT_FAMILY
+                r_sub.font.size = Pt(10.5)
+                r_sub.font.color.rgb = COLOR_TEXT_MUTED
+                p_pr = p_sub._p.get_or_add_pPr()
+                p_pr.append(
+                    parse_xml(
+                        f'<w:pBdr {nsdecls("w")}>'
+                        f'  <w:bottom w:val="single" w:sz="12" w:space="4" w:color="{HEX_PRIMARY_BLUE}"/>'
+                        f"</w:pBdr>"
+                    )
+                )
+
+            if title:
+                rendered_stats["blocks"] += 1
+            if subtitle:
+                rendered_stats["blocks"] += 1
+            rendered_any_block = bool(title or subtitle)
+
+            for blk in blocks:
+                if not isinstance(blk, dict):
+                    continue
+                b_type = str(blk.get("type") or "paragraph").strip().lower()
+
+                if b_type == "heading":
+                    text = str(blk.get("text") or "").strip()
+                    if not text:
+                        continue
+                    rendered_any_block = True
+                    rendered_stats["blocks"] += 1
+                    level = int(blk.get("level") or 1)
+                    if level <= 1:
+                        _add_section_title(doc, text, accent_hex=HEX_PRIMARY_BLUE)
+                        if is_rtl or _has_arabic_chars(text):
+                            _apply_rtl_bidi(doc.paragraphs[-1])
+                    else:
+                        p_h = doc.add_paragraph()
+                        p_h.paragraph_format.space_before = Pt(8)
+                        p_h.paragraph_format.space_after = Pt(3)
+                        p_h.paragraph_format.keep_with_next = True
+                        if is_rtl or _has_arabic_chars(text):
+                            p_h.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                            _apply_rtl_bidi(p_h)
+                        r_h = p_h.add_run(text)
+                        r_h.bold = True
+                        r_h.font.name = FONT_FAMILY
+                        r_h.font.size = Pt(11.5 if level == 2 else 10.5)
+                        r_h.font.color.rgb = COLOR_PRIMARY_BLUE if level == 2 else COLOR_DEEP_NAVY
+
+                elif b_type == "list":
+                    items = blk.get("items") if isinstance(blk.get("items"), list) else []
+                    ordered = bool(blk.get("ordered"))
+                    clean_items = [str(it).strip() for it in items if str(it or "").strip()]
+                    if not clean_items:
+                        continue
+                    rendered_any_block = True
+                    rendered_stats["blocks"] += 1
+                    for idx, item_txt in enumerate(clean_items, start=1):
+                        p_li = doc.add_paragraph()
+                        p_li.paragraph_format.left_indent = Mm(6.0)
+                        p_li.paragraph_format.space_before = Pt(1.5)
+                        p_li.paragraph_format.space_after = Pt(2.0)
+                        if is_rtl or _has_arabic_chars(item_txt):
+                            p_li.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                            _apply_rtl_bidi(p_li)
+                        prefix = f"{idx}. " if ordered else "• "
+                        r_pre = p_li.add_run(prefix)
+                        r_pre.bold = True
+                        r_pre.font.name = FONT_FAMILY
+                        r_pre.font.size = Pt(10.0)
+                        r_pre.font.color.rgb = COLOR_PRIMARY_BLUE
+                        r_txt = p_li.add_run(item_txt)
+                        r_txt.font.name = FONT_FAMILY
+                        r_txt.font.size = Pt(10.0)
+                        r_txt.font.color.rgb = COLOR_TEXT_DARK
+
+                elif b_type == "table":
+                    headers = [str(h or "").strip() for h in (blk.get("headers") or [])]
+                    raw_rows = blk.get("rows") if isinstance(blk.get("rows"), list) else []
+                    rows = [
+                        [str(c or "").strip() for c in r]
+                        for r in raw_rows
+                        if isinstance(r, list) and any(str(c or "").strip() for c in r)
+                    ]
+                    has_headers = any(headers)
+                    num_cols = max(
+                        [len(headers) if has_headers else 0] + [len(r) for r in rows] + [0]
+                    )
+                    if num_cols <= 0:
+                        continue
+                    rendered_any_block = True
+                    rendered_stats["blocks"] += 1
+                    rendered_stats["tables"] += 1
+
+                    total_rows = (1 if has_headers else 0) + len(rows)
+                    tbl = doc.add_table(rows=total_rows, cols=num_cols)
+                    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+                    tbl.autofit = False
+                    _set_table_borders(
+                        tbl,
+                        outer_color=HEX_PRIMARY_BLUE,
+                        inner_color=HEX_BORDER_GRAY,
+                        outer_sz=6,
+                        inner_sz=4,
+                    )
+
+                    col_width_mm = USABLE_WIDTH_MM / float(num_cols)
+                    row_cursor = 0
+
+                    if has_headers:
+                        hdr_row = tbl.rows[0]
+                        _repeat_header_row(hdr_row)
+                        _prevent_row_split(hdr_row)
+                        for c_idx in range(num_cols):
+                            cell = hdr_row.cells[c_idx]
+                            _set_cell_width_mm(cell, col_width_mm)
+                            _set_cell_shading(cell, HEX_PRIMARY_BLUE)
+                            _set_cell_margins(cell, top_dxa=80, bottom_dxa=80, left_dxa=95, right_dxa=95)
+                            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                            val = headers[c_idx] if c_idx < len(headers) else ""
+                            p_c = cell.paragraphs[0]
+                            p_c.paragraph_format.space_before = Pt(0)
+                            p_c.paragraph_format.space_after = Pt(0)
+                            if is_rtl or _has_arabic_chars(val):
+                                p_c.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                                _apply_rtl_bidi(p_c)
+                            r_c = p_c.add_run(val)
+                            r_c.bold = True
+                            r_c.font.name = FONT_FAMILY
+                            r_c.font.size = Pt(9.5)
+                            r_c.font.color.rgb = COLOR_WHITE
+                        row_cursor = 1
+
+                    for r_idx, row_vals in enumerate(rows):
+                        t_row = tbl.rows[row_cursor + r_idx]
+                        _prevent_row_split(t_row)
+                        bg_hex = HEX_SOFT_GRAY if (r_idx % 2 == 1) else HEX_WHITE
+                        for c_idx in range(num_cols):
+                            cell = t_row.cells[c_idx]
+                            _set_cell_width_mm(cell, col_width_mm)
+                            _set_cell_shading(cell, bg_hex)
+                            _set_cell_margins(cell, top_dxa=70, bottom_dxa=70, left_dxa=95, right_dxa=95)
+                            cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+                            val = row_vals[c_idx] if c_idx < len(row_vals) else ""
+                            p_c = cell.paragraphs[0]
+                            p_c.paragraph_format.space_before = Pt(0)
+                            p_c.paragraph_format.space_after = Pt(0)
+                            if is_rtl or _has_arabic_chars(val):
+                                p_c.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                                _apply_rtl_bidi(p_c)
+                            r_c = p_c.add_run(val)
+                            r_c.font.name = FONT_FAMILY
+                            r_c.font.size = Pt(9.5)
+                            r_c.font.color.rgb = COLOR_TEXT_DARK
+
+                    spacer = doc.add_paragraph()
+                    spacer.paragraph_format.space_before = Pt(0)
+                    spacer.paragraph_format.space_after = Pt(4)
+
+                else:
+                    text = str(blk.get("text") or "").strip()
+                    if not text:
+                        continue
+                    rendered_any_block = True
+                    rendered_stats["blocks"] += 1
+                    p = doc.add_paragraph()
+                    p.paragraph_format.space_before = Pt(2)
+                    p.paragraph_format.space_after = Pt(4)
+                    p.paragraph_format.line_spacing = 1.15
+                    raw_align = str(blk.get("align") or "").strip().lower()
+                    if raw_align in align_map:
+                        p.alignment = align_map[raw_align]
+                    elif is_rtl or _has_arabic_chars(text):
+                        p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                    if is_rtl or _has_arabic_chars(text):
+                        _apply_rtl_bidi(p)
+                    r = p.add_run(text)
+                    r.bold = bool(blk.get("bold"))
+                    r.italic = bool(blk.get("italic"))
+                    r.font.name = FONT_FAMILY
+                    r.font.size = Pt(10.5)
+                    r.font.color.rgb = COLOR_TEXT_DARK
+
+        if not rendered_any_block:
+            if not allow_image_fallback:
+                raise ValueError("NO_CONTENT_EXTRACTED")
+            if source_image_path and os.path.exists(source_image_path):
+                p_note = doc.add_paragraph()
+                p_note.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p_note.paragraph_format.space_after = Pt(6)
+                r_note = p_note.add_run("Converted Image Document (AITADZ)")
+                r_note.bold = True
+                r_note.font.name = FONT_FAMILY
+                r_note.font.size = Pt(12.0)
+                r_note.font.color.rgb = COLOR_DEEP_NAVY
+
+                p_img = doc.add_paragraph()
+                p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p_img.add_run().add_picture(source_image_path, width=Mm(USABLE_WIDTH_MM - 6.0))
+            else:
+                p_empty = doc.add_paragraph("No readable text content was detected in the uploaded image.")
+                p_empty.runs[0].font.name = FONT_FAMILY
+                p_empty.runs[0].font.size = Pt(10.5)
+
+        # Branded AITADZ footer with Page X of Y
+        footer = section.footer
+        fp = footer.paragraphs[0]
+        fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        fp.paragraph_format.space_before = Pt(3)
+        fp.paragraph_format.space_after = Pt(0)
+        fp_pr = fp._p.get_or_add_pPr()
+        fp_pr.append(
             parse_xml(
                 f'<w:pBdr {nsdecls("w")}>'
-                f'  <w:bottom w:val="single" w:sz="12" w:space="4" w:color="{HEX_PRIMARY_BLUE}"/>'
+                f'  <w:top w:val="single" w:sz="6" w:space="4" w:color="{HEX_PRIMARY_BLUE}"/>'
                 f"</w:pBdr>"
             )
         )
+        r_f1 = fp.add_run("Converted by AITADZ Teacher Assistant (aitadz.pro)  •  Page ")
+        r_f1.font.name = FONT_FAMILY
+        r_f1.font.size = Pt(8.5)
+        r_f1.font.color.rgb = COLOR_TEXT_MUTED
+        _add_field(fp, "PAGE", font_size=8.5, color=COLOR_PRIMARY_BLUE)
+        r_f2 = fp.add_run(" of ")
+        r_f2.font.name = FONT_FAMILY
+        r_f2.font.size = Pt(8.5)
+        r_f2.font.color.rgb = COLOR_TEXT_MUTED
+        _add_field(fp, "NUMPAGES", font_size=8.5, color=COLOR_PRIMARY_BLUE)
 
-    rendered_any_block = bool(title or subtitle)
-
-    for blk in blocks:
-        if not isinstance(blk, dict):
-            continue
-        b_type = str(blk.get("type") or "paragraph").strip().lower()
-
-        if b_type == "heading":
-            text = str(blk.get("text") or "").strip()
-            if not text:
-                continue
-            rendered_any_block = True
-            level = int(blk.get("level") or 1)
-            if level <= 1:
-                _add_section_title(doc, text, accent_hex=HEX_PRIMARY_BLUE)
-                if is_rtl or _has_arabic_chars(text):
-                    _apply_rtl_bidi(doc.paragraphs[-1])
-            else:
-                p_h = doc.add_paragraph()
-                p_h.paragraph_format.space_before = Pt(8)
-                p_h.paragraph_format.space_after = Pt(3)
-                p_h.paragraph_format.keep_with_next = True
-                if is_rtl or _has_arabic_chars(text):
-                    p_h.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-                    _apply_rtl_bidi(p_h)
-                r_h = p_h.add_run(text)
-                r_h.bold = True
-                r_h.font.name = FONT_FAMILY
-                r_h.font.size = Pt(11.5 if level == 2 else 10.5)
-                r_h.font.color.rgb = COLOR_PRIMARY_BLUE if level == 2 else COLOR_DEEP_NAVY
-
-        elif b_type == "list":
-            items = blk.get("items") if isinstance(blk.get("items"), list) else []
-            ordered = bool(blk.get("ordered"))
-            clean_items = [str(it).strip() for it in items if str(it or "").strip()]
-            if not clean_items:
-                continue
-            rendered_any_block = True
-            for idx, item_txt in enumerate(clean_items, start=1):
-                p_li = doc.add_paragraph()
-                p_li.paragraph_format.left_indent = Mm(6.0)
-                p_li.paragraph_format.space_before = Pt(1.5)
-                p_li.paragraph_format.space_after = Pt(2.0)
-                if is_rtl or _has_arabic_chars(item_txt):
-                    p_li.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-                    _apply_rtl_bidi(p_li)
-                prefix = f"{idx}. " if ordered else "• "
-                r_pre = p_li.add_run(prefix)
-                r_pre.bold = True
-                r_pre.font.name = FONT_FAMILY
-                r_pre.font.size = Pt(10.0)
-                r_pre.font.color.rgb = COLOR_PRIMARY_BLUE
-                r_txt = p_li.add_run(item_txt)
-                r_txt.font.name = FONT_FAMILY
-                r_txt.font.size = Pt(10.0)
-                r_txt.font.color.rgb = COLOR_TEXT_DARK
-
-        elif b_type == "table":
-            headers = [str(h or "").strip() for h in (blk.get("headers") or [])]
-            raw_rows = blk.get("rows") if isinstance(blk.get("rows"), list) else []
-            rows = [
-                [str(c or "").strip() for c in r]
-                for r in raw_rows
-                if isinstance(r, list) and any(str(c or "").strip() for c in r)
-            ]
-            has_headers = any(headers)
-            num_cols = max(
-                [len(headers) if has_headers else 0] + [len(r) for r in rows] + [0]
-            )
-            if num_cols <= 0:
-                continue
-            rendered_any_block = True
-
-            total_rows = (1 if has_headers else 0) + len(rows)
-            tbl = doc.add_table(rows=total_rows, cols=num_cols)
-            tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-            tbl.autofit = False
-            _set_table_borders(
-                tbl,
-                outer_color=HEX_PRIMARY_BLUE,
-                inner_color=HEX_BORDER_GRAY,
-                outer_sz=6,
-                inner_sz=4,
-            )
-
-            col_width_mm = USABLE_WIDTH_MM / float(num_cols)
-            row_cursor = 0
-
-            if has_headers:
-                hdr_row = tbl.rows[0]
-                _repeat_header_row(hdr_row)
-                _prevent_row_split(hdr_row)
-                for c_idx in range(num_cols):
-                    cell = hdr_row.cells[c_idx]
-                    _set_cell_width_mm(cell, col_width_mm)
-                    _set_cell_shading(cell, HEX_PRIMARY_BLUE)
-                    _set_cell_margins(cell, top_dxa=80, bottom_dxa=80, left_dxa=95, right_dxa=95)
-                    cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-                    val = headers[c_idx] if c_idx < len(headers) else ""
-                    p_c = cell.paragraphs[0]
-                    p_c.paragraph_format.space_before = Pt(0)
-                    p_c.paragraph_format.space_after = Pt(0)
-                    if is_rtl or _has_arabic_chars(val):
-                        p_c.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-                        _apply_rtl_bidi(p_c)
-                    r_c = p_c.add_run(val)
-                    r_c.bold = True
-                    r_c.font.name = FONT_FAMILY
-                    r_c.font.size = Pt(9.5)
-                    r_c.font.color.rgb = COLOR_WHITE
-                row_cursor = 1
-
-            for r_idx, row_vals in enumerate(rows):
-                t_row = tbl.rows[row_cursor + r_idx]
-                _prevent_row_split(t_row)
-                bg_hex = HEX_SOFT_GRAY if (r_idx % 2 == 1) else HEX_WHITE
-                for c_idx in range(num_cols):
-                    cell = t_row.cells[c_idx]
-                    _set_cell_width_mm(cell, col_width_mm)
-                    _set_cell_shading(cell, bg_hex)
-                    _set_cell_margins(cell, top_dxa=70, bottom_dxa=70, left_dxa=95, right_dxa=95)
-                    cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
-                    val = row_vals[c_idx] if c_idx < len(row_vals) else ""
-                    p_c = cell.paragraphs[0]
-                    p_c.paragraph_format.space_before = Pt(0)
-                    p_c.paragraph_format.space_after = Pt(0)
-                    if is_rtl or _has_arabic_chars(val):
-                        p_c.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-                        _apply_rtl_bidi(p_c)
-                    r_c = p_c.add_run(val)
-                    r_c.font.name = FONT_FAMILY
-                    r_c.font.size = Pt(9.5)
-                    r_c.font.color.rgb = COLOR_TEXT_DARK
-
-            spacer = doc.add_paragraph()
-            spacer.paragraph_format.space_before = Pt(0)
-            spacer.paragraph_format.space_after = Pt(4)
-
+        if output_path is None:
+            tmp_dir = tempfile.mkdtemp(prefix="aitadz_img2docx_")
+            fname = generate_converted_docx_filename(str(safe_data.get("filename") or "image.png"))
+            output_path = os.path.join(tmp_dir, fname)
         else:
-            text = str(blk.get("text") or "").strip()
-            if not text:
-                continue
-            rendered_any_block = True
-            p = doc.add_paragraph()
-            p.paragraph_format.space_before = Pt(2)
-            p.paragraph_format.space_after = Pt(4)
-            p.paragraph_format.line_spacing = 1.15
-            raw_align = str(blk.get("align") or "").strip().lower()
-            if raw_align in align_map:
-                p.alignment = align_map[raw_align]
-            elif is_rtl or _has_arabic_chars(text):
-                p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-            if is_rtl or _has_arabic_chars(text):
-                _apply_rtl_bidi(p)
-            r = p.add_run(text)
-            r.bold = bool(blk.get("bold"))
-            r.italic = bool(blk.get("italic"))
-            r.font.name = FONT_FAMILY
-            r.font.size = Pt(10.5)
-            r.font.color.rgb = COLOR_TEXT_DARK
+            parent = os.path.dirname(os.path.abspath(output_path))
+            if parent:
+                os.makedirs(parent, exist_ok=True)
 
-    # Fallback: if no editable text blocks were extracted, embed the original image neatly on A4
-    if not rendered_any_block and source_image_path and os.path.exists(source_image_path):
-        p_note = doc.add_paragraph()
-        p_note.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_note.paragraph_format.space_after = Pt(6)
-        r_note = p_note.add_run("Converted Image Document (AITADZ)")
-        r_note.bold = True
-        r_note.font.name = FONT_FAMILY
-        r_note.font.size = Pt(12.0)
-        r_note.font.color.rgb = COLOR_DEEP_NAVY
-
-        p_img = doc.add_paragraph()
-        p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_img.add_run().add_picture(source_image_path, width=Mm(USABLE_WIDTH_MM - 6.0))
-    elif not rendered_any_block:
-        p_empty = doc.add_paragraph("No readable text content was detected in the uploaded image.")
-        p_empty.runs[0].font.name = FONT_FAMILY
-        p_empty.runs[0].font.size = Pt(10.5)
-
-    # Branded AITADZ footer with Page X of Y
-    footer = section.footer
-    fp = footer.paragraphs[0]
-    fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    fp.paragraph_format.space_before = Pt(3)
-    fp.paragraph_format.space_after = Pt(0)
-    fp_pr = fp._p.get_or_add_pPr()
-    fp_pr.append(
-        parse_xml(
-            f'<w:pBdr {nsdecls("w")}>'
-            f'  <w:top w:val="single" w:sz="6" w:space="4" w:color="{HEX_PRIMARY_BLUE}"/>'
-            f"</w:pBdr>"
-        )
-    )
-    r_f1 = fp.add_run("Converted by AITADZ Teacher Assistant (aitadz.pro)  •  Page ")
-    r_f1.font.name = FONT_FAMILY
-    r_f1.font.size = Pt(8.5)
-    r_f1.font.color.rgb = COLOR_TEXT_MUTED
-    _add_field(fp, "PAGE", font_size=8.5, color=COLOR_PRIMARY_BLUE)
-    r_f2 = fp.add_run(" of ")
-    r_f2.font.name = FONT_FAMILY
-    r_f2.font.size = Pt(8.5)
-    r_f2.font.color.rgb = COLOR_TEXT_MUTED
-    _add_field(fp, "NUMPAGES", font_size=8.5, color=COLOR_PRIMARY_BLUE)
-
-    if output_path is None:
-        tmp_dir = tempfile.mkdtemp(prefix="aitadz_img2docx_")
-        fname = generate_converted_docx_filename(str(safe_data.get("filename") or "image.png"))
-        output_path = os.path.join(tmp_dir, fname)
-    else:
-        parent = os.path.dirname(os.path.abspath(output_path))
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-
-    doc.save(output_path)
-    return output_path
+        doc.save(output_path)
+        if stats_out is not None:
+            stats_out.update(rendered_stats)
+        return output_path
+    finally:
+        shutil.rmtree(crop_dir, ignore_errors=True)

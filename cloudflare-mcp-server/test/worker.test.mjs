@@ -340,7 +340,7 @@ test("extractJsonObject strips Gemma 4 native thought tokens and retries unparse
   assert.equal(parsed2.header.session_objectives, "write print letters");
 });
 
-test("tools/call extract_document_from_image invokes Gemma 4 Vision and normalizes editable blocks", async () => {
+test("tools/call extract_document_from_image invokes Gemma 4 Vision and extracts Markdown with illustration crops", async () => {
   const authHeaders = {
     "CF-Access-Client-Id": TEST_ENV.CF_ACCESS_CLIENT_ID,
     "CF-Access-Client-Secret": TEST_ENV.CF_ACCESS_CLIENT_SECRET,
@@ -353,25 +353,16 @@ test("tools/call extract_document_from_image invokes Gemma 4 Vision and normaliz
         assert.equal(model, TEST_ENV.DEFAULT_AI_MODEL);
         capturedInput = input;
         return {
-          response: JSON.stringify({
-            title: "Year 4 English Worksheet",
-            subtitle: "Sequence 2: School",
-            language: "en",
-            direction: "ltr",
-            blocks: [
-              { type: "heading", level: 1, text: "Task 1: Match the Rooms" },
-              { type: "paragraph", text: "Read and complete the table below.", bold: false },
-              { type: "list", ordered: true, items: ["Library", "Canteen"] },
-              {
-                type: "table",
-                headers: ["Room", "Location"],
-                rows: [
-                  ["Library", "Next to the staffroom"],
-                  ["Canteen", "Opposite the yard"],
-                ],
-              },
-            ],
-          }),
+          response:
+            "<unused94>thought\nScanning worksheet layout...\n<unused95>```markdown\n" +
+            "# Year 4 English Worksheet\n\n" +
+            "## Task 1: Look and Match\n\n" +
+            "> Word Bank: library - canteen - classroom\n\n" +
+            "| Picture | Room |\n" +
+            "| --- | --- |\n" +
+            "| [[IMG: 220, 80, 390, 320 | school library]] | Library |\n" +
+            "| [[IMG: 420, 80, 590, 320 | school canteen]] | Canteen |\n" +
+            "```",
         };
       },
     },
@@ -407,9 +398,73 @@ test("tools/call extract_document_from_image invokes Gemma 4 Vision and normaliz
 
   const doc = body.result.structuredContent;
   assert.equal(doc._source, "workers_ai");
+  assert.equal(doc.format, "markdown");
   assert.equal(doc.title, "Year 4 English Worksheet");
-  assert.equal(doc.blocks.length, 4);
-  assert.equal(doc.blocks[3].type, "table");
-  assert.deepEqual(doc.blocks[3].headers, ["Room", "Location"]);
-  assert.equal(doc.blocks[3].rows.length, 2);
+  assert.equal(doc.illustration_count, 2);
+  assert.ok(doc.markdown.includes("[[IMG: 220, 80, 390, 320 | school library]]"));
+  assert.ok(!doc.markdown.includes("<unused94>"));
+});
+
+test("tools/call extract_document_from_image falls back to Mistral Small Vision when Gemma 4 fails", async () => {
+  const authHeaders = {
+    "CF-Access-Client-Id": TEST_ENV.CF_ACCESS_CLIENT_ID,
+    "CF-Access-Client-Secret": TEST_ENV.CF_ACCESS_CLIENT_SECRET,
+  };
+  const calledModels = [];
+  const mockEnv = {
+    ...TEST_ENV,
+    AI: {
+      async run(model) {
+        calledModels.push(model);
+        if (model === TEST_ENV.DEFAULT_AI_MODEL) {
+          return { response: "" };
+        }
+        return {
+          choices: [
+            {
+              message: {
+                content:
+                  "# Illustrated Reading Worksheet\n\n1. Read the text and tick [ ] the right answer.\n\n[[IMG: 150, 120, 420, 480 | smiling boy]]",
+              },
+            },
+          ],
+        };
+      },
+    },
+  };
+
+  const tinyPngDataUri =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+  const res = await worker.fetch(
+    makeMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: "vision-png-fallback",
+        method: "tools/call",
+        params: {
+          name: "extract_document_from_image",
+          arguments: {
+            image_data_uri: tinyPngDataUri,
+            filename: "illustrated_sheet.png",
+          },
+        },
+      },
+      authHeaders
+    ),
+    mockEnv
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.result.isError, false);
+  assert.deepEqual(calledModels, [
+    "@cf/google/gemma-4-26b-a4b-it",
+    "@cf/google/gemma-4-26b-a4b-it",
+    "@cf/mistralai/mistral-small-3.1-24b-instruct",
+  ]);
+  const doc = body.result.structuredContent;
+  assert.equal(doc._source, "workers_ai");
+  assert.equal(doc._model, "@cf/mistralai/mistral-small-3.1-24b-instruct");
+  assert.equal(doc.title, "Illustrated Reading Worksheet");
+  assert.equal(doc.illustration_count, 1);
 });

@@ -583,6 +583,18 @@ def run_image_conversion_pipeline(
         if mcp_diag and not mcp_diag.startswith("ok ("):
             _record_recent_error("vision_fallback", RuntimeError(mcp_diag))
 
+        has_editable_content = (
+            isinstance(doc_data, dict)
+            and doc_data.get("_source") != "fallback"
+            and bool(
+                str(doc_data.get("markdown") or "").strip()
+                or (isinstance(doc_data.get("blocks"), list) and len(doc_data["blocks"]) > 0)
+                or str(doc_data.get("title") or "").strip()
+            )
+        )
+        if not has_editable_content:
+            raise ValueError(f"NO_CONTENT_EXTRACTED ({mcp_diag or 'empty vision response'})")
+
         filename = generate_converted_docx_filename(source_filename)
         stage_tag = "docx_build"
         tmp_dir = tempfile.mkdtemp(prefix="aitadz_img2docx_")
@@ -591,10 +603,13 @@ def run_image_conversion_pipeline(
             img_fp.write(image_bytes)
 
         output_path = os.path.join(tmp_dir, filename)
+        conv_stats: Dict[str, int] = {}
         build_converted_image_docx(
             doc_data,
             output_path=output_path,
             source_image_path=src_img_path,
+            allow_image_fallback=False,
+            stats_out=conv_stats,
         )
 
         credit_line = ""
@@ -608,14 +623,15 @@ def run_image_conversion_pipeline(
             except Exception as db_exc:
                 logger.warning("Failed reading credit balance after PNG conversion: %s", db_exc)
 
-        blocks = doc_data.get("blocks") if isinstance(doc_data.get("blocks"), list) else []
-        table_count = sum(1 for b in blocks if isinstance(b, dict) and b.get("type") == "table")
-        is_editable = bool(blocks or str(doc_data.get("title") or "").strip())
-        mode_summary = (
-            f"Editable A4 Word ({len(blocks)} block(s), {table_count} table(s))"
-            if is_editable
-            else "A4 Word Document (image embedded — no readable text detected)"
-        )
+        block_count = int(conv_stats.get("blocks", 0))
+        table_count = int(conv_stats.get("tables", 0))
+        illus_count = int(conv_stats.get("illustrations", 0))
+        detail_parts = [f"{block_count} block(s)"]
+        if table_count > 0:
+            detail_parts.append(f"{table_count} table(s)")
+        if illus_count > 0:
+            detail_parts.append(f"{illus_count} illustration(s) cropped")
+        mode_summary = f"Editable A4 Word ({', '.join(detail_parts)})"
         admin_engine_line = ""
         if is_admin and mcp_diag:
             diag_short = (mcp_diag[:157] + "...") if len(mcp_diag) > 160 else mcp_diag
@@ -656,12 +672,23 @@ def run_image_conversion_pipeline(
                 db_instance.add_credits(user_id, 1, reason="refund_on_png2docx_error")
             except Exception:
                 pass
-        base_err = (
-            "⚠️ Sorry, something went wrong while converting your image to Word (.docx). "
-            "Your credit has been refunded. Please send the image again or tap /start."
-            if credit_deducted and not is_admin
-            else "⚠️ Sorry, something went wrong while converting your image to Word (.docx). Please try again."
-        )
+        is_no_content = "NO_CONTENT_EXTRACTED" in str(exc)
+        if is_no_content:
+            base_err = (
+                "⚠️ Couldn't convert this image into editable Word text & illustrations "
+                "(we don't send back pasted screenshots). Your credit has been refunded — "
+                "please send a clearer, higher-resolution PNG or photo and try again."
+                if credit_deducted and not is_admin
+                else "⚠️ Couldn't convert this image into editable Word text & illustrations "
+                "(we don't send back pasted screenshots). Please send a clearer, higher-resolution PNG or photo and try again."
+            )
+        else:
+            base_err = (
+                "⚠️ Sorry, something went wrong while converting your image to Word (.docx). "
+                "Your credit has been refunded. Please send the image again or tap /start."
+                if credit_deducted and not is_admin
+                else "⚠️ Sorry, something went wrong while converting your image to Word (.docx). Please try again."
+            )
         if is_admin:
             err_text = (
                 f"{base_err}\n\n"
@@ -973,7 +1000,8 @@ def create_bot(
             "(either as a regular photo or as an uncompressed file).\n\n"
             "✨ <b>What you'll get:</b>\n"
             "• Fully editable <b>A4 Word (.docx)</b> file\n"
-            "• Headings, paragraphs, bullet lists &amp; real Word tables reconstructed\n"
+            "• Headings, checkboxes, word banks, lists &amp; real Word tables reconstructed\n"
+            "• Automatically crops &amp; embeds worksheet illustrations right inside Word\n"
             "• Supports <b>English, French &amp; Arabic</b> (RTL)\n\n"
             "📤 <b>Send your PNG or image right now!</b>"
         )

@@ -16,6 +16,7 @@
 
 const PROTOCOL_VERSION = "2024-11-05";
 const DEFAULT_WORKERS_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+const FALLBACK_VISION_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct";
 const OBJECTIVE_PREFIX = "By the end of the session, learners will be able to";
 
 const LEVEL_GUIDELINES = {
@@ -280,7 +281,8 @@ export function extractJsonObject(rawInput) {
       rawInput.header ||
       rawInput.stages ||
       rawInput.whiteboard_layout ||
-      Array.isArray(rawInput.blocks)
+      Array.isArray(rawInput.blocks) ||
+      typeof rawInput.markdown === "string"
     ) {
       return rawInput;
     }
@@ -898,72 +900,73 @@ async function runLessonGeneration(args, env = {}) {
   return normalized;
 }
 
-export function normalizeExtractedDocument(rawDoc, args = {}) {
-  const doc = rawDoc && typeof rawDoc === "object" ? rawDoc : {};
-  const title = String(doc.title || "").trim();
-  const subtitle = String(doc.subtitle || "").trim();
-  const language = String(doc.language || "auto").trim().toLowerCase();
-  const rawDir = String(doc.direction || "").trim().toLowerCase();
-  const direction = rawDir === "rtl" || language === "ar" ? "rtl" : "ltr";
-
-  const blocks = [];
-  if (Array.isArray(doc.blocks)) {
-    for (const blk of doc.blocks) {
-      if (!blk || typeof blk !== "object") continue;
-      const bType = String(blk.type || "paragraph").trim().toLowerCase();
-      if (bType === "heading") {
-        const text = String(blk.text || "").trim();
-        if (text) {
-          const level = Math.min(3, Math.max(1, Number(blk.level) || 1));
-          blocks.push({ type: "heading", level, text });
+export function extractMarkdownText(rawInput) {
+  if (!rawInput) return "";
+  if (typeof rawInput === "object" && !Array.isArray(rawInput)) {
+    if (typeof rawInput.markdown === "string") {
+      return extractMarkdownText(rawInput.markdown);
+    }
+    if (rawInput.result && typeof rawInput.result === "object") {
+      const nested = extractMarkdownText(rawInput.result);
+      if (nested) return nested;
+    }
+    if (typeof rawInput.response === "string") {
+      return extractMarkdownText(rawInput.response);
+    }
+    if (Array.isArray(rawInput.choices) && rawInput.choices[0]?.message) {
+      const msg = rawInput.choices[0].message;
+      if (typeof msg.content === "string" && msg.content.trim()) {
+        return extractMarkdownText(msg.content);
+      }
+    }
+    if (Array.isArray(rawInput.output)) {
+      for (const item of rawInput.output) {
+        if (typeof item?.text === "string" && item.text.trim()) {
+          return extractMarkdownText(item.text);
         }
-      } else if (bType === "list") {
-        const items = Array.isArray(blk.items)
-          ? blk.items.map((it) => String(it || "").trim()).filter(Boolean)
-          : [];
-        if (items.length > 0) {
-          blocks.push({ type: "list", ordered: Boolean(blk.ordered), items });
-        }
-      } else if (bType === "table") {
-        const headers = Array.isArray(blk.headers)
-          ? blk.headers.map((h) => String(h ?? "").trim())
-          : [];
-        const rows = Array.isArray(blk.rows)
-          ? blk.rows
-              .filter((r) => Array.isArray(r))
-              .map((r) => r.map((c) => String(c ?? "").trim()))
-              .filter((r) => r.some((c) => c.length > 0))
-          : [];
-        if (headers.some((h) => h.length > 0) || rows.length > 0) {
-          blocks.push({ type: "table", headers, rows });
-        }
-      } else {
-        const text = String(blk.text || "").trim();
-        if (text) {
-          const align = ["left", "center", "right"].includes(String(blk.align || "").toLowerCase())
-            ? String(blk.align).toLowerCase()
-            : direction === "rtl"
-              ? "right"
-              : "left";
-          blocks.push({
-            type: "paragraph",
-            text,
-            bold: Boolean(blk.bold),
-            italic: Boolean(blk.italic),
-            align,
-          });
+        if (Array.isArray(item?.content)) {
+          for (const part of item.content) {
+            if (typeof part?.text === "string" && part.text.trim()) {
+              return extractMarkdownText(part.text);
+            }
+          }
         }
       }
     }
+    return "";
   }
+  if (typeof rawInput !== "string") return "";
+
+  let text = rawInput
+    .replace(/<(?:think|thought)>[\s\S]*?<\/(?:think|thought)>/gi, "")
+    .replace(/<\|thought\|>[\s\S]*?<\|thought\|>/gi, "")
+    .replace(/<unused94>thought[\s\S]*?<unused95>/gi, "")
+    .trim();
+  if (!text) return "";
+
+  const fence = text.match(/^```(?:markdown|md)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i);
+  if (fence) {
+    text = fence[1].trim();
+  }
+  return text;
+}
+
+export function normalizeMarkdownDocument(rawMarkdown, args = {}) {
+  const markdown = String(rawMarkdown || "").trim();
+  const titleMatch = markdown.match(/^#{1,2}\s+(.+)$/m);
+  const title = titleMatch ? titleMatch[1].replace(/\*\*/g, "").trim() : "";
+  const imgMatches = markdown.match(/\[\[IMG:\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*\d+[^\]]*\]\]/gi) || [];
+  const arabicChars = (markdown.match(/[\u0600-\u06FF]/g) || []).length;
+  const latinChars = (markdown.match(/[A-Za-z]/g) || []).length;
+  const direction = arabicChars > latinChars && arabicChars > 10 ? "rtl" : "ltr";
 
   return {
+    format: "markdown",
     title,
-    subtitle,
-    language,
+    markdown,
     direction,
+    illustration_count: imgMatches.length,
     filename: String(args.filename || "image.png"),
-    blocks,
   };
 }
 
@@ -974,25 +977,22 @@ async function runImageToDocumentExtraction(args, env = {}) {
   }
 
   const visionSystemPrompt =
-    "You are a precision OCR & document-layout reconstruction engine converting an image (PNG/JPEG) into clean, fully editable Microsoft Word (.docx) JSON.\n" +
-    "RULES:\n" +
-    "1. Transcribe EVERY visible word, number, symbol, punctuation mark, and table cell faithfully in its original language (English, French, Arabic, or mixed) — DO NOT summarize, translate, or omit content.\n" +
-    "2. Preserve document hierarchy accurately using 'heading', 'paragraph', 'list', and 'table' blocks in top-to-bottom reading order.\n" +
-    "3. Reconstruct tables cleanly with exact 'headers' (use [] if headerless) and 'rows' preserving column alignment.\n" +
-    "4. Set 'direction' to 'rtl' if the primary language is Arabic, otherwise 'ltr'.\n" +
-    "5. Return ONLY a single valid JSON object (no markdown fences, no commentary, escape newlines as \\n):\n" +
-    '{\n' +
-    '  "title": "Main document title if present, else empty string",\n' +
-    '  "subtitle": "Optional subtitle/header line, else empty string",\n' +
-    '  "language": "en | fr | ar | mixed",\n' +
-    '  "direction": "ltr | rtl",\n' +
-    '  "blocks": [\n' +
-    '    { "type": "heading", "level": 1, "text": "..." },\n' +
-    '    { "type": "paragraph", "text": "...", "bold": false, "italic": false, "align": "left" },\n' +
-    '    { "type": "list", "ordered": false, "items": ["item 1", "item 2"] },\n' +
-    '    { "type": "table", "headers": ["Col 1", "Col 2"], "rows": [["val 1", "val 2"]] }\n' +
-    '  ]\n' +
-    '}';
+    "You are an expert OCR & illustrated-worksheet reconstruction engine converting a PNG/JPG worksheet image into clean, fully editable Markdown for Microsoft Word (.docx).\n" +
+    "STRICT RULES:\n" +
+    "1. Transcribe EVERY visible word, title, instruction, exercise number, fill-in-the-blank (______), checkbox ([ ]), word bank, and table cell faithfully in its ORIGINAL language (English, French, Arabic, or mixed). NEVER summarize, translate, or skip lines.\n" +
+    "2. Use clean standard Markdown:\n" +
+    "   - `# Title` for the main title, `## Section` / `### Activity` for headings.\n" +
+    "   - `**bold**` and `*italic*` where emphasized.\n" +
+    "   - `- item` or `1. item` for lists.\n" +
+    "   - `> Word Bank: ...` for boxed word banks or tip boxes.\n" +
+    "   - Standard `| Col 1 | Col 2 |` Markdown tables with `| --- | --- |` separator rows for grids, matching tables, or forms.\n" +
+    "3. ILLUSTRATION & DRAWING CROPS (CRITICAL FOR ILLUSTRATED WORKSHEETS):\n" +
+    "   - Whenever a drawing, clipart, cartoon, photo, icon, or map appears on the worksheet, insert an inline tag at its exact reading position (or directly inside its table cell!) using normalized 0-1000 coordinates `[ymin, xmin, ymax, xmax]`:\n" +
+    "     `[[IMG: ymin, xmin, ymax, xmax | short label]]`\n" +
+    "   - Example standalone row of 3 pictures: `[[IMG: 210, 60, 390, 300 | cat]] [[IMG: 210, 360, 390, 600 | dog]] [[IMG: 210, 660, 390, 900 | bird]]`\n" +
+    "   - Example matching table cell: `| [[IMG: 420, 70, 560, 240 | pencil]] | ________ |`\n" +
+    "   - Crop ONLY each individual illustration/drawing tightly (NEVER box the whole worksheet page or plain text blocks!).\n" +
+    "4. Output ONLY the clean reconstructed Markdown — NO preamble, NO commentary, NO outer ```markdown fences.";
 
   const visionMessages = [
     { role: "system", content: visionSystemPrompt },
@@ -1002,7 +1002,7 @@ async function runImageToDocumentExtraction(args, env = {}) {
         {
           type: "text",
           text:
-            "Convert this image into a faithful, complete, editable document JSON object preserving all text, headings, lists, and tables verbatim.",
+            "Convert this illustrated worksheet image into complete, faithful editable Markdown, marking every drawing/illustration with [[IMG: ymin, xmin, ymax, xmax | label]] so it can be cropped and embedded directly into Word.",
         },
         {
           type: "image_url",
@@ -1013,6 +1013,7 @@ async function runImageToDocumentExtraction(args, env = {}) {
   ];
 
   let rawModelOutput = null;
+  let extractedMd = "";
   let activeModel = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
   let aiError = "";
 
@@ -1037,47 +1038,49 @@ async function runImageToDocumentExtraction(args, env = {}) {
       throw new Error(`Upstream Vision LLM HTTP ${resp.status}`);
     }
     rawModelOutput = await resp.json();
+    extractedMd = extractMarkdownText(rawModelOutput);
   } else if (env.AI && typeof env.AI.run === "function") {
-    const model = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
-    activeModel = model;
+    const primaryModel = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
+    const fallbackModel = env.FALLBACK_VISION_MODEL || FALLBACK_VISION_MODEL;
     const basePayload = {
       messages: visionMessages,
       temperature: 0.1,
       max_tokens: 4096,
     };
     const attempts = [
-      { ...basePayload, chat_template_kwargs: { enable_thinking: false } },
-      { ...basePayload, reasoning_effort: "none" },
-      basePayload,
+      { model: primaryModel, payload: { ...basePayload, chat_template_kwargs: { enable_thinking: false } } },
+      { model: primaryModel, payload: { ...basePayload, reasoning_effort: "none" } },
+      { model: fallbackModel, payload: basePayload },
     ];
     const errors = [];
-    for (const payload of attempts) {
+    for (const attempt of attempts) {
+      activeModel = attempt.model;
       try {
-        const candidate = await env.AI.run(model, payload);
+        const candidate = await env.AI.run(attempt.model, attempt.payload);
         rawModelOutput = candidate;
-        if (extractJsonObject(candidate)) {
+        const md = extractMarkdownText(candidate);
+        if (md && md.length >= 8) {
+          extractedMd = md;
           break;
         }
         const rawPreview =
           typeof candidate === "string"
-            ? candidate.slice(0, 140)
-            : JSON.stringify(candidate || {}).slice(0, 140);
-        errors.push(`unparseable(${rawPreview})`);
+            ? candidate.slice(0, 120)
+            : JSON.stringify(candidate || {}).slice(0, 120);
+        errors.push(`${attempt.model}: empty(${rawPreview})`);
       } catch (err) {
-        errors.push(String(err?.message || err));
+        errors.push(`${attempt.model}: ${String(err?.message || err)}`);
       }
     }
-    if (!extractJsonObject(rawModelOutput) && errors.length > 0) {
+    if (!extractedMd && errors.length > 0) {
       aiError = errors.join(" | ");
     }
   } else {
     aiError = "AI binding unavailable";
   }
 
-  const extracted = extractJsonObject(rawModelOutput);
-  const normalized = normalizeExtractedDocument(extracted, args);
-  normalized._source =
-    extracted && (normalized.blocks.length > 0 || normalized.title) ? "workers_ai" : "fallback";
+  const normalized = normalizeMarkdownDocument(extractedMd, args);
+  normalized._source = extractedMd ? "workers_ai" : "fallback";
   normalized._model = activeModel;
   if (normalized._source === "fallback") {
     const snippet =
@@ -1086,10 +1089,10 @@ async function runImageToDocumentExtraction(args, env = {}) {
         : rawModelOutput
           ? JSON.stringify(rawModelOutput).slice(0, 180)
           : "null";
-    normalized._ai_error = aiError || `Vision JSON extraction failed; raw=${snippet}`;
+    normalized._ai_error = aiError || `Vision Markdown extraction failed; raw=${snippet}`;
   }
   console.log(
-    `[aitadz-mcp] tool=extract_document_from_image model=${activeModel} source=${normalized._source} blocks=${normalized.blocks.length}` +
+    `[aitadz-mcp] tool=extract_document_from_image model=${activeModel} source=${normalized._source} chars=${normalized.markdown.length} imgs=${normalized.illustration_count}` +
       (normalized._ai_error ? ` err=${normalized._ai_error.slice(0, 200)}` : "")
   );
   return normalized;

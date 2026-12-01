@@ -1828,40 +1828,52 @@ def test_5ps_get_ready_and_check_my_progress_share_exact_ks3_sequence_tasks():
 
 
 def test_png_to_docx_converter_end_to_end_vision_and_fallback(monkeypatch, tmp_path: Path):
-    """Verify PNG -> Gemma 4 Vision MCP -> editable A4 DOCX builder and Telegram document upload flow."""
+    """Verify illustrated worksheet PNG -> Markdown + Pillow cropped illustrations -> editable A4 DOCX, and zero silent image-paste."""
     import asyncio
     import io
-    from PIL import Image
+    from PIL import Image, ImageDraw
     from database import Database
     from mcp_client import prepare_image_data_uri
 
-    # 1. Create a real in-memory PNG image
-    img = Image.new("RGBA", (120, 80), (255, 255, 255, 255))
+    # 1. Create a realistic multi-illustrated PNG (400x500) with 3 distinct graphic regions
+    img = Image.new("RGB", (400, 500), (255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    # Region A: [120, 60, 280, 420] -> x: 24..168, y: 60..140
+    draw.ellipse((35, 70, 155, 130), fill=(220, 50, 50), outline=(80, 0, 0))
+    # Region B: [120, 560, 280, 920] -> x: 224..368, y: 60..140
+    draw.rectangle((235, 70, 355, 130), fill=(40, 170, 90), outline=(0, 80, 20))
+    # Region C: [550, 100, 750, 450] -> x: 40..180, y: 275..375
+    draw.rectangle((55, 290, 165, 360), fill=(40, 100, 210), outline=(10, 30, 120))
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     png_bytes = buf.getvalue()
 
-    data_uri = prepare_image_data_uri(png_bytes, filename="lesson_scan.png")
+    data_uri = prepare_image_data_uri(png_bytes, filename="illustrated_worksheet.png")
     assert data_uri.startswith("data:image/png;base64,")
 
-    # 2. Verify CloudflareMCPClient.extract_document_from_image sends CF headers & parses Vision JSON
+    # 2. Verify CloudflareMCPClient.extract_document_from_image sends CF headers & parses Markdown + [[IMG:...]]
     captured_payload = {}
+    sample_markdown = (
+        "# 3PS English Illustrated Worksheet\n\n"
+        "> **Word Bank:** apple - pear - blue bag\n\n"
+        "## Task 1: Look at the Pictures\n\n"
+        "[[IMG: 120, 60, 280, 420 | red apple]] [[IMG: 120, 560, 280, 920 | green pear]]\n\n"
+        "1. [ ] Tick the **correct** fruit.\n"
+        "2. [x] Read and match.\n\n"
+        "| Picture | Object | Colour |\n"
+        "| --- | --- | --- |\n"
+        "| [[IMG: 550, 100, 750, 450 | blue bag]] | Bag | Blue |\n\n"
+        "[[IMG: 0, 0, 1000, 1000 | whole page should be ignored]]\n\n"
+        "ملاحظة: تمرين للتلاميذ"
+    )
     sample_vision_doc = {
-        "title": "3PS English Worksheet",
-        "subtitle": "Sequence 2: School",
+        "format": "markdown",
+        "title": "3PS English Illustrated Worksheet",
         "language": "mixed",
         "direction": "ltr",
-        "blocks": [
-            {"type": "heading", "level": 1, "text": "Activity 1: Classroom Objects"},
-            {"type": "paragraph", "text": "Name the classroom objects below.", "bold": False},
-            {"type": "list", "ordered": True, "items": ["Pen", "Book", "Bag"]},
-            {
-                "type": "table",
-                "headers": ["Object", "Colour"],
-                "rows": [["Pen", "Blue"], ["Bag", "Red"]],
-            },
-            {"type": "paragraph", "text": "ملاحظة: تمرين للتلاميذ"},
-        ],
+        "markdown": sample_markdown,
+        "illustration_count": 3,
+        "blocks": [],
         "_source": "workers_ai",
         "_model": "@cf/google/gemma-4-26b-a4b-it",
     }
@@ -1890,49 +1902,72 @@ def test_png_to_docx_converter_end_to_end_vision_and_fallback(monkeypatch, tmp_p
     async def _run():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as mock_http:
             return await client.extract_document_from_image(
-                png_bytes, filename="lesson_scan.png", http_client=mock_http
+                png_bytes, filename="illustrated_worksheet.png", http_client=mock_http
             )
 
     extracted = asyncio.run(_run())
     assert captured_payload["params"]["name"] == "extract_document_from_image"
     assert captured_payload["params"]["arguments"]["image_data_uri"].startswith("data:image/png;base64,")
-    assert extracted["title"] == "3PS English Worksheet"
+    assert extracted["format"] == "markdown"
     assert client.last_diagnostic.startswith("ok (workers_ai")
 
-    # 3. Verify editable A4 DOCX output (real tables, paragraphs, Arabic bidi)
-    out_docx = tmp_path / docx_builder.generate_converted_docx_filename("lesson_scan.png")
-    saved = docx_builder.build_converted_image_docx(extracted, output_path=str(out_docx))
+    # 3. Verify editable A4 DOCX with real Markdown elements + 3 Pillow-cropped illustrations (rejecting whole-page crop)
+    src_png = tmp_path / "worksheet_src.png"
+    src_png.write_bytes(png_bytes)
+    out_docx = tmp_path / docx_builder.generate_converted_docx_filename("illustrated_worksheet.png")
+    conv_stats = {}
+    saved = docx_builder.build_converted_image_docx(
+        extracted,
+        output_path=str(out_docx),
+        source_image_path=str(src_png),
+        allow_image_fallback=False,
+        stats_out=conv_stats,
+    )
     doc = Document(saved)
     assert abs(doc.sections[0].page_width.mm - 210.0) < 0.2
     assert abs(doc.sections[0].page_height.mm - 297.0) < 0.2
-    assert len(doc.tables) == 1
-    assert doc.tables[0].rows[0].cells[0].text.strip() == "Object"
-    assert doc.tables[0].rows[1].cells[1].text.strip() == "Blue"
+    assert conv_stats["illustrations"] == 3, f"Expected 3 cropped illustrations, got {conv_stats}"
+    assert conv_stats["tables"] == 1
+    assert len(doc.inline_shapes) == 3  # 2 in side-by-side grid + 1 inside table cell (whole-page crop rejected!)
     full_text = "\n".join(p.text for p in doc.paragraphs)
-    assert "3PS English Worksheet" in full_text
-    assert "Activity 1: Classroom Objects" in full_text
-    assert "1. Pen" in full_text
+    assert "3PS English Illustrated Worksheet" in full_text
+    assert "☐ Tick the correct fruit." in full_text
+    assert "☑ Read and match." in full_text
     assert "ملاحظة: تمرين للتلاميذ" in full_text
     assert "w:bidi" in doc.element.body.xml
-
-    # 4. Verify offline fallback embeds the PNG cleanly without failing
-    src_png = tmp_path / "raw.png"
-    src_png.write_bytes(png_bytes)
-    fallback_docx = tmp_path / "fallback.docx"
-    docx_builder.build_converted_image_docx(
-        {"blocks": []}, output_path=str(fallback_docx), source_image_path=str(src_png)
+    all_table_text = "\n".join(
+        cell.text for t in doc.tables for row in t.rows for cell in row.cells
     )
-    fb_doc = Document(str(fallback_docx))
-    assert len(fb_doc.inline_shapes) == 1
+    assert "Word Bank:" in all_table_text
+    assert "Bag" in all_table_text and "Blue" in all_table_text
 
-    # 5. Verify Telegram /convert command + PNG document upload flow & credit deduction
+    # 4. Verify allow_image_fallback=False strictly refuses silent whole-page paste on empty extraction
+    try:
+        docx_builder.build_converted_image_docx(
+            {"markdown": "", "blocks": []},
+            output_path=str(tmp_path / "should_fail.docx"),
+            source_image_path=str(src_png),
+            allow_image_fallback=False,
+        )
+        assert False, "Expected ValueError when allow_image_fallback=False and no content was extracted"
+    except ValueError as err:
+        assert "NO_CONTENT_EXTRACTED" in str(err)
+
+    # 5. Verify Telegram /convert + working Vision client delivers editable DOCX with cropped illustrations & deducts 1 credit
     sent_messages = []
+    edited_messages = []
     sent_docs = []
     test_db = Database(db_path=str(tmp_path / "png2docx.db"), default_credits=3)
-    offline_mcp = CloudflareMCPClient(portal_url="", cf_client_id="", cf_client_secret="")
+
+    class _WorkingVisionClient:
+        last_diagnostic = "ok (workers_ai: @cf/google/gemma-4-26b-a4b-it)"
+
+        def extract_document_from_image_sync(self, image_bytes, filename="image.png"):
+            return sample_vision_doc
+
     test_bot = bot_module.create_bot(
         token="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
-        mcp_client_factory=lambda: offline_mcp,
+        mcp_client_factory=lambda: _WorkingVisionClient(),
         async_dispatch=False,
         db=test_db,
     )
@@ -1944,14 +1979,19 @@ def test_png_to_docx_converter_end_to_end_vision_and_fallback(monkeypatch, tmp_p
             SimpleNamespace(message_id=len(sent_messages)),
         )[1],
     )
+    monkeypatch.setattr(
+        test_bot,
+        "edit_message_text",
+        lambda text, chat_id, msg_id, **kwargs: edited_messages.append((chat_id, text, kwargs)),
+    )
     monkeypatch.setattr(test_bot, "delete_message", lambda chat_id, msg_id: True)
     monkeypatch.setattr(test_bot, "get_file", lambda fid: SimpleNamespace(file_path="photos/scan.png"))
     monkeypatch.setattr(test_bot, "download_file", lambda fp: png_bytes)
     monkeypatch.setattr(
         test_bot,
         "send_document",
-        lambda chat_id, document, visible_file_name=None, **kwargs: sent_docs.append(
-            (chat_id, visible_file_name, document.read()[:2], getattr(document, "name", None))
+        lambda chat_id, document, visible_file_name=None, caption=None, **kwargs: sent_docs.append(
+            (chat_id, visible_file_name, document.read()[:2], getattr(document, "name", None), caption or "")
         ),
     )
 
@@ -1994,4 +2034,24 @@ def test_png_to_docx_converter_end_to_end_vision_and_fallback(monkeypatch, tmp_p
     assert sent_docs[0][1] == "AITADZ_Converted_my_worksheet.docx"
     assert sent_docs[0][2] == b"PK"
     assert sent_docs[0][3] and not os.path.exists(sent_docs[0][3])
+    assert "3 illustration(s) cropped" in sent_docs[0][4]
     assert test_db.get_credits(chat_id) == 2
+
+    # 6. Verify offline/failed Vision NEVER sends a pasted-image DOCX and refunds the credit cleanly
+    offline_mcp = CloudflareMCPClient(portal_url="", cf_client_id="", cf_client_secret="")
+    res_fail = bot_module.run_image_conversion_pipeline(
+        bot_instance=test_bot,
+        chat_id=chat_id,
+        status_message_id=1,
+        image_bytes=png_bytes,
+        source_filename="failed_scan.png",
+        mcp_client=offline_mcp,
+        user_id=chat_id,
+        db_instance=test_db,
+        credit_deducted=True,
+        is_admin=False,
+    )
+    assert res_fail is None
+    assert len(sent_docs) == 1  # No pasted-image DOCX sent!
+    assert "pasted screenshots" in edited_messages[-1][1]
+    assert test_db.get_credits(chat_id) == 3  # Credit refunded!
