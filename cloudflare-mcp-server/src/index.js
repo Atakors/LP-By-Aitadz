@@ -17,6 +17,7 @@
 const PROTOCOL_VERSION = "2024-11-05";
 const DEFAULT_WORKERS_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const FALLBACK_VISION_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct";
+const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
 const OBJECTIVE_PREFIX = "By the end of the session, learners will be able to";
 
 const LEVEL_GUIDELINES = {
@@ -807,19 +808,109 @@ function buildFallbackPrompts(args, expectedMinutes) {
   return { sysPrompt, userPrompt };
 }
 
+function isWorkersAiQuotaError(errText) {
+  const s = String(errText || "").toLowerCase();
+  return s.includes("4006") || s.includes("daily free allocation") || s.includes("neurons");
+}
+
+function parseDataUri(dataUri) {
+  const m = String(dataUri || "").match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
+  if (!m) return null;
+  return { mimeType: m[1].toLowerCase(), data: m[2].trim() };
+}
+
+async function callGeminiApi({
+  apiKey,
+  model = DEFAULT_GEMINI_MODEL,
+  systemPrompt = "",
+  userText = "",
+  imageDataUri = "",
+  jsonMode = false,
+  temperature = 0.2,
+  maxOutputTokens = 4096,
+}) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent`;
+  const parts = [];
+  if (userText) {
+    parts.push({ text: userText });
+  }
+  if (imageDataUri) {
+    const parsedImg = parseDataUri(imageDataUri);
+    if (!parsedImg) {
+      throw new Error("Invalid base64 image_data_uri for Gemini Vision.");
+    }
+    parts.push({
+      inline_data: {
+        mime_type: parsedImg.mimeType,
+        data: parsedImg.data,
+      },
+    });
+  }
+
+  const generationConfig = {
+    temperature,
+    maxOutputTokens,
+    thinkingConfig: { thinkingBudget: 0 },
+  };
+  if (jsonMode) {
+    generationConfig.responseMimeType = "application/json";
+  }
+
+  const body = {
+    contents: [{ role: "user", parts }],
+    generationConfig,
+  };
+  if (systemPrompt) {
+    body.system_instruction = { parts: [{ text: systemPrompt }] };
+  }
+
+  const resp = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": String(apiKey).trim(),
+    },
+    body: JSON.stringify(body),
+  });
+  if (!resp.ok) {
+    let errSnippet = "";
+    try {
+      errSnippet = (await resp.text()).slice(0, 220);
+    } catch {
+      errSnippet = "";
+    }
+    throw new Error(`Gemini HTTP ${resp.status}: ${errSnippet}`);
+  }
+  const data = await resp.json();
+  const respParts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(respParts)) {
+    return "";
+  }
+  return respParts
+    .filter((p) => typeof p?.text === "string")
+    .map((p) => p.text)
+    .join("")
+    .trim();
+}
+
 async function runLessonGeneration(args, env = {}) {
   const grade = normalizeGrade(args.grade);
   const expectedMinutes = LEVEL_GUIDELINES[grade].duration_minutes;
   const { sysPrompt, userPrompt } = buildFallbackPrompts(args, expectedMinutes);
   let rawModelOutput = null;
   let activeModel = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
+  let sourceTag = "workers_ai";
   let aiError = "";
+  const preferGemini = String(env.PREFER_GEMINI || "").toLowerCase() === "true";
 
   // 1. Optional external OpenAI-compatible gateway / provider
   if (env.LLM_BASE_URL && env.LLM_API_KEY) {
     const endpoint = `${String(env.LLM_BASE_URL).replace(/\/+$/, "")}/chat/completions`;
     const modelId = env.LLM_MODEL || "gpt-4o-mini";
     activeModel = modelId;
+    sourceTag = "external_llm";
     const resp = await fetch(endpoint, {
       method: "POST",
       headers: {
@@ -840,49 +931,82 @@ async function runLessonGeneration(args, env = {}) {
       throw new Error(`Upstream LLM HTTP ${resp.status}`);
     }
     rawModelOutput = await resp.json();
-  } else if (env.AI && typeof env.AI.run === "function") {
-    // 2. Native Cloudflare Workers AI binding
-    const model = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
-    activeModel = model;
-    const basePayload = {
-      messages: [
-        { role: "system", content: sysPrompt },
-        { role: "user", content: userPrompt },
-      ],
-      temperature: 0.4,
-      max_tokens: 4096,
-    };
-    const attempts = [
-      { ...basePayload, reasoning_effort: "none" },
-      basePayload,
-    ];
+  } else {
     const errors = [];
-    for (const payload of attempts) {
-      try {
-        const candidate = await env.AI.run(model, payload);
-        rawModelOutput = candidate;
-        if (extractJsonObject(candidate)) {
-          break;
+    if (!preferGemini && env.AI && typeof env.AI.run === "function") {
+      // 2. Native Cloudflare Workers AI binding
+      const model = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
+      activeModel = model;
+      const basePayload = {
+        messages: [
+          { role: "system", content: sysPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        temperature: 0.4,
+        max_tokens: 4096,
+      };
+      const attempts = [
+        { ...basePayload, reasoning_effort: "none" },
+        basePayload,
+      ];
+      for (const payload of attempts) {
+        try {
+          const candidate = await env.AI.run(model, payload);
+          rawModelOutput = candidate;
+          if (extractJsonObject(candidate)) {
+            sourceTag = "workers_ai";
+            break;
+          }
+          const rawPreview =
+            typeof candidate === "string"
+              ? candidate.slice(0, 140)
+              : JSON.stringify(candidate || {}).slice(0, 140);
+          errors.push(`unparseable(${rawPreview})`);
+        } catch (err) {
+          const msg = String(err?.message || err);
+          errors.push(msg);
+          if (isWorkersAiQuotaError(msg)) {
+            break;
+          }
         }
-        const rawPreview =
-          typeof candidate === "string"
-            ? candidate.slice(0, 140)
-            : JSON.stringify(candidate || {}).slice(0, 140);
-        errors.push(`unparseable(${rawPreview})`);
+      }
+    } else if (!preferGemini) {
+      errors.push("AI binding unavailable");
+    }
+
+    // 3. Automatic failover to Google Gemini API (e.g. when Workers AI hits daily 4006 neuron cap)
+    if (!extractJsonObject(rawModelOutput) && env.GEMINI_API_KEY) {
+      const geminiModel = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+      try {
+        const geminiText = await callGeminiApi({
+          apiKey: env.GEMINI_API_KEY,
+          model: geminiModel,
+          systemPrompt: sysPrompt,
+          userText: userPrompt,
+          jsonMode: true,
+          temperature: 0.3,
+          maxOutputTokens: 4096,
+        });
+        if (extractJsonObject(geminiText)) {
+          rawModelOutput = geminiText;
+          activeModel = geminiModel;
+          sourceTag = "gemini_api";
+        } else {
+          errors.push(`${geminiModel}: unparseable(${geminiText.slice(0, 140)})`);
+        }
       } catch (err) {
-        errors.push(String(err?.message || err));
+        errors.push(`${geminiModel}: ${String(err?.message || err)}`);
       }
     }
+
     if (!extractJsonObject(rawModelOutput) && errors.length > 0) {
       aiError = errors.join(" | ");
     }
-  } else {
-    aiError = "AI binding unavailable";
   }
 
   const extracted = extractJsonObject(rawModelOutput);
   const normalized = normalizePlan(extracted, args, expectedMinutes);
-  normalized._source = extracted ? "workers_ai" : "fallback";
+  normalized._source = extracted ? sourceTag : "fallback";
   normalized._model = activeModel;
   if (!extracted) {
     const snippet =
@@ -994,6 +1118,9 @@ async function runImageToDocumentExtraction(args, env = {}) {
     "   - Crop ONLY each individual illustration/drawing tightly (NEVER box the whole worksheet page or plain text blocks!).\n" +
     "4. Output ONLY the clean reconstructed Markdown — NO preamble, NO commentary, NO outer ```markdown fences.";
 
+  const visionUserText =
+    "Convert this illustrated worksheet image into complete, faithful editable Markdown, marking every drawing/illustration with [[IMG: ymin, xmin, ymax, xmax | label]] so it can be cropped and embedded directly into Word.";
+
   const visionMessages = [
     { role: "system", content: visionSystemPrompt },
     {
@@ -1001,8 +1128,7 @@ async function runImageToDocumentExtraction(args, env = {}) {
       content: [
         {
           type: "text",
-          text:
-            "Convert this illustrated worksheet image into complete, faithful editable Markdown, marking every drawing/illustration with [[IMG: ymin, xmin, ymax, xmax | label]] so it can be cropped and embedded directly into Word.",
+          text: visionUserText,
         },
         {
           type: "image_url",
@@ -1015,12 +1141,15 @@ async function runImageToDocumentExtraction(args, env = {}) {
   let rawModelOutput = null;
   let extractedMd = "";
   let activeModel = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
+  let sourceTag = "workers_ai";
   let aiError = "";
+  const preferGemini = String(env.PREFER_GEMINI || "").toLowerCase() === "true";
 
   if (env.LLM_BASE_URL && env.LLM_API_KEY) {
     const endpoint = `${String(env.LLM_BASE_URL).replace(/\/+$/, "")}/chat/completions`;
     const modelId = env.LLM_MODEL || "gpt-4o-mini";
     activeModel = modelId;
+    sourceTag = "external_llm";
     const resp = await fetch(endpoint, {
       method: "POST",
       headers: {
@@ -1039,48 +1168,84 @@ async function runImageToDocumentExtraction(args, env = {}) {
     }
     rawModelOutput = await resp.json();
     extractedMd = extractMarkdownText(rawModelOutput);
-  } else if (env.AI && typeof env.AI.run === "function") {
-    const primaryModel = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
-    const fallbackModel = env.FALLBACK_VISION_MODEL || FALLBACK_VISION_MODEL;
-    const basePayload = {
-      messages: visionMessages,
-      temperature: 0.1,
-      max_tokens: 4096,
-    };
-    const attempts = [
-      { model: primaryModel, payload: { ...basePayload, chat_template_kwargs: { enable_thinking: false } } },
-      { model: primaryModel, payload: { ...basePayload, reasoning_effort: "none" } },
-      { model: fallbackModel, payload: basePayload },
-    ];
+  } else {
     const errors = [];
-    for (const attempt of attempts) {
-      activeModel = attempt.model;
+    if (!preferGemini && env.AI && typeof env.AI.run === "function") {
+      const primaryModel = env.DEFAULT_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
+      const fallbackModel = env.FALLBACK_VISION_MODEL || FALLBACK_VISION_MODEL;
+      const basePayload = {
+        messages: visionMessages,
+        temperature: 0.1,
+        max_tokens: 4096,
+      };
+      const attempts = [
+        { model: primaryModel, payload: { ...basePayload, chat_template_kwargs: { enable_thinking: false } } },
+        { model: primaryModel, payload: { ...basePayload, reasoning_effort: "none" } },
+        { model: fallbackModel, payload: basePayload },
+      ];
+      for (const attempt of attempts) {
+        activeModel = attempt.model;
+        try {
+          const candidate = await env.AI.run(attempt.model, attempt.payload);
+          rawModelOutput = candidate;
+          const md = extractMarkdownText(candidate);
+          if (md && md.length >= 8) {
+            extractedMd = md;
+            sourceTag = "workers_ai";
+            break;
+          }
+          const rawPreview =
+            typeof candidate === "string"
+              ? candidate.slice(0, 120)
+              : JSON.stringify(candidate || {}).slice(0, 120);
+          errors.push(`${attempt.model}: empty(${rawPreview})`);
+        } catch (err) {
+          const msg = String(err?.message || err);
+          errors.push(`${attempt.model}: ${msg}`);
+          if (isWorkersAiQuotaError(msg)) {
+            break;
+          }
+        }
+      }
+    } else if (!preferGemini) {
+      errors.push("AI binding unavailable");
+    }
+
+    // Automatic failover to Google Gemini Vision API (e.g. when Workers AI hits daily 4006 neuron cap)
+    if (!extractedMd && env.GEMINI_API_KEY) {
+      const geminiModel = env.GEMINI_VISION_MODEL || env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
       try {
-        const candidate = await env.AI.run(attempt.model, attempt.payload);
-        rawModelOutput = candidate;
-        const md = extractMarkdownText(candidate);
+        const geminiText = await callGeminiApi({
+          apiKey: env.GEMINI_API_KEY,
+          model: geminiModel,
+          systemPrompt: visionSystemPrompt,
+          userText: visionUserText,
+          imageDataUri,
+          jsonMode: false,
+          temperature: 0.1,
+          maxOutputTokens: 4096,
+        });
+        rawModelOutput = geminiText;
+        const md = extractMarkdownText(geminiText);
         if (md && md.length >= 8) {
           extractedMd = md;
-          break;
+          activeModel = geminiModel;
+          sourceTag = "gemini_api";
+        } else {
+          errors.push(`${geminiModel}: empty(${geminiText.slice(0, 120)})`);
         }
-        const rawPreview =
-          typeof candidate === "string"
-            ? candidate.slice(0, 120)
-            : JSON.stringify(candidate || {}).slice(0, 120);
-        errors.push(`${attempt.model}: empty(${rawPreview})`);
       } catch (err) {
-        errors.push(`${attempt.model}: ${String(err?.message || err)}`);
+        errors.push(`${geminiModel}: ${String(err?.message || err)}`);
       }
     }
+
     if (!extractedMd && errors.length > 0) {
       aiError = errors.join(" | ");
     }
-  } else {
-    aiError = "AI binding unavailable";
   }
 
   const normalized = normalizeMarkdownDocument(extractedMd, args);
-  normalized._source = extractedMd ? "workers_ai" : "fallback";
+  normalized._source = extractedMd ? sourceTag : "fallback";
   normalized._model = activeModel;
   if (normalized._source === "fallback") {
     const snippet =

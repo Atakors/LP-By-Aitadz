@@ -15,3 +15,6 @@ SERVICE_NAME = "aitadz-cloudflare-mcp-server"
 # - LLM_BASE_URL             (Optional OpenAI-compatible AI Gateway / NIM / OpenAI base URL)
 # - LLM_API_KEY              (Optional Bearer API key when LLM_BASE_URL is configured)
 # - LLM_MODEL                (Optional model override when LLM_BASE_URL is configured)
+# - GEMINI_API_KEY           (Optional Google AI Studio API key for automatic failover when Workers AI hits daily 4006 neuron limit)
+# - GEMINI_MODEL             (Optional Gemini model override; defaults to gemini-2.5-flash)
+# - PREFER_GEMINI            (Optional "true" to use Gemini before Workers AI)

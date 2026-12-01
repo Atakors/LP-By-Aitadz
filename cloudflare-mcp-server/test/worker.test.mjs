@@ -468,3 +468,94 @@ test("tools/call extract_document_from_image falls back to Mistral Small Vision 
   assert.equal(doc.title, "Illustrated Reading Worksheet");
   assert.equal(doc.illustration_count, 1);
 });
+
+test("tools/call extract_document_from_image short-circuits on Cloudflare 4006 quota and fails over to Gemini Vision", async () => {
+  const authHeaders = {
+    "CF-Access-Client-Id": TEST_ENV.CF_ACCESS_CLIENT_ID,
+    "CF-Access-Client-Secret": TEST_ENV.CF_ACCESS_CLIENT_SECRET,
+  };
+  let workersAiCalls = 0;
+  let capturedGeminiUrl = "";
+  let capturedGeminiHeaders = null;
+  let capturedGeminiBody = null;
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    capturedGeminiUrl = String(url);
+    capturedGeminiHeaders = init?.headers || {};
+    capturedGeminiBody = JSON.parse(init?.body || "{}");
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text:
+                    "# My Illustrated School Worksheet\n\n" +
+                    "| Picture | Word |\n" +
+                    "| --- | --- |\n" +
+                    "| [[IMG: 200, 100, 380, 340 | red pen]] | Pen |",
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+
+  try {
+    const mockEnv = {
+      ...TEST_ENV,
+      GEMINI_API_KEY: "AIza-test-secret-key",
+      AI: {
+        async run() {
+          workersAiCalls += 1;
+          throw new Error(
+            "4006: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan"
+          );
+        },
+      },
+    };
+
+    const tinyPngDataUri =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+    const res = await worker.fetch(
+      makeMcpRequest(
+        {
+          jsonrpc: "2.0",
+          id: "vision-4006-gemini",
+          method: "tools/call",
+          params: {
+            name: "extract_document_from_image",
+            arguments: {
+              image_data_uri: tinyPngDataUri,
+              filename: "worksheet2.png",
+            },
+          },
+        },
+        authHeaders
+      ),
+      mockEnv
+    );
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.result.isError, false);
+    assert.equal(workersAiCalls, 1, "Should short-circuit immediately on Cloudflare 4006 quota error");
+    assert.ok(capturedGeminiUrl.includes("/models/gemini-2.5-flash:generateContent"));
+    assert.equal(capturedGeminiHeaders["x-goog-api-key"], "AIza-test-secret-key");
+    assert.equal(capturedGeminiBody.generationConfig.thinkingConfig.thinkingBudget, 0);
+    assert.equal(capturedGeminiBody.contents[0].parts[1].inline_data.mime_type, "image/png");
+
+    const doc = body.result.structuredContent;
+    assert.equal(doc._source, "gemini_api");
+    assert.equal(doc._model, "gemini-2.5-flash");
+    assert.equal(doc.title, "My Illustrated School Worksheet");
+    assert.equal(doc.illustration_count, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

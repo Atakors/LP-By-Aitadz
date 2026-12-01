@@ -531,11 +531,12 @@ class CloudflareMCPClient:
 def prepare_image_data_uri(
     image_bytes: bytes,
     filename: str = "image.png",
-    max_dim: int = 1600,
+    max_dim: int = 1280,
 ) -> str:
     """
     Normalize a PNG/JPEG/WEBP image (EXIF orientation, white background for RGBA,
-    smart resize <= max_dim) and encode it as a compact base64 data URI for Gemma 4 Vision.
+    smart resize <= max_dim) and encode it as a compact base64 data URI for Vision OCR.
+    Note: The full-resolution original bytes remain untouched locally for Pillow cropping.
     """
     if not image_bytes:
         raise ValueError("Empty image payload.")
@@ -559,11 +560,11 @@ def prepare_image_data_uri(
         png_buf = io.BytesIO()
         rgb.save(png_buf, format="PNG", optimize=True)
         png_bytes = png_buf.getvalue()
-        if len(png_bytes) <= 900_000:
+        if len(png_bytes) <= 260_000:
             b64 = base64.b64encode(png_bytes).decode("ascii")
             return f"data:image/png;base64,{b64}"
 
         jpg_buf = io.BytesIO()
-        rgb.save(jpg_buf, format="JPEG", quality=88, optimize=True)
+        rgb.save(jpg_buf, format="JPEG", quality=85, optimize=True)
         b64 = base64.b64encode(jpg_buf.getvalue()).decode("ascii")
         return f"data:image/jpeg;base64,{b64}"
