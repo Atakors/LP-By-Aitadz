@@ -828,7 +828,7 @@ async function callGeminiApi({
   imageDataUri = "",
   jsonMode = false,
   temperature = 0.2,
-  maxOutputTokens = 8192,
+  maxOutputTokens = 4096,
 }) {
   const trimmedKey = String(apiKey || "").trim();
   const modelsToTry =
@@ -851,63 +851,94 @@ async function callGeminiApi({
     });
   }
 
-  const generationConfig = {
-    temperature,
-    maxOutputTokens,
+  const buildBody = (thinkingLevel) => {
+    const generationConfig = {
+      temperature,
+      maxOutputTokens,
+    };
+    if (thinkingLevel) {
+      generationConfig.thinkingConfig = { thinkingLevel };
+    }
+    if (jsonMode) {
+      generationConfig.responseMimeType = "application/json";
+    }
+    const reqBody = {
+      contents: [{ role: "user", parts }],
+      generationConfig,
+    };
+    if (systemPrompt) {
+      reqBody.systemInstruction = { parts: [{ text: systemPrompt }] };
+    }
+    return reqBody;
   };
-  if (jsonMode) {
-    generationConfig.responseMimeType = "application/json";
-  }
-
-  const body = {
-    contents: [{ role: "user", parts }],
-    generationConfig,
-  };
-  if (systemPrompt) {
-    body.systemInstruction = { parts: [{ text: systemPrompt }] };
-  }
 
   const endpointErrors = [];
   for (const candidateModel of modelsToTry) {
     const encodedModel = encodeURIComponent(candidateModel);
     // Always try free-tier Google AI Studio endpoint first (no billing card required)
     const devEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`;
-    const resp = await fetch(devEndpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": trimmedKey,
-      },
-      body: JSON.stringify(body),
-    });
-    if (resp.ok) {
-      const data = await resp.json();
-      const respParts = data?.candidates?.[0]?.content?.parts;
-      if (!Array.isArray(respParts)) {
-        return { text: "", model: candidateModel };
-      }
-      const text = respParts
-        .filter((p) => typeof p?.text === "string" && !p.thought)
-        .map((p) => p.text)
-        .join("")
-        .trim();
-      return { text, model: candidateModel };
-    }
-    let cleanErr = "";
-    try {
-      const rawTxt = await resp.text();
+    const thinkingLevels = ["minimal", "low"];
+
+    let shouldTryNextModel = false;
+    for (const tLevel of thinkingLevels) {
+      let resp;
       try {
-        const parsedErr = JSON.parse(rawTxt);
-        cleanErr = String(parsedErr?.error?.message || rawTxt).replace(/\s+/g, " ").slice(0, 140);
-      } catch {
-        cleanErr = rawTxt.replace(/\s+/g, " ").slice(0, 140);
+        const fetchOpts = {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": trimmedKey,
+          },
+          body: JSON.stringify(buildBody(tLevel)),
+        };
+        if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+          fetchOpts.signal = AbortSignal.timeout(42_000);
+        }
+        resp = await fetch(devEndpoint, fetchOpts);
+      } catch (fetchErr) {
+        endpointErrors.push(`${candidateModel}: ${String(fetchErr?.message || fetchErr).slice(0, 120)}`);
+        shouldTryNextModel = true;
+        break;
       }
-    } catch {
-      cleanErr = "";
+
+      if (resp.ok) {
+        const data = await resp.json();
+        const respParts = data?.candidates?.[0]?.content?.parts;
+        if (!Array.isArray(respParts)) {
+          return { text: "", model: candidateModel };
+        }
+        const text = respParts
+          .filter((p) => typeof p?.text === "string" && !p.thought)
+          .map((p) => p.text)
+          .join("")
+          .trim();
+        return { text, model: candidateModel };
+      }
+
+      let cleanErr = "";
+      try {
+        const rawTxt = await resp.text();
+        try {
+          const parsedErr = JSON.parse(rawTxt);
+          cleanErr = String(parsedErr?.error?.message || rawTxt).replace(/\s+/g, " ").slice(0, 140);
+        } catch {
+          cleanErr = rawTxt.replace(/\s+/g, " ").slice(0, 140);
+        }
+      } catch {
+        cleanErr = "";
+      }
+
+      // If this model rejects "minimal", retry with "low"
+      if (resp.status === 400 && tLevel === "minimal" && /thinking/i.test(cleanErr)) {
+        continue;
+      }
+
+      endpointErrors.push(`${candidateModel} HTTP ${resp.status}: ${cleanErr}`);
+      shouldTryNextModel = resp.status === 429 || resp.status === 404 || resp.status >= 500;
+      break;
     }
-    endpointErrors.push(`${candidateModel} HTTP ${resp.status}: ${cleanErr}`);
-    // Only try backup model on quota/rate-limit (429), model-not-found (404), or server error (5xx)
-    if (resp.status !== 429 && resp.status !== 404 && resp.status < 500) {
+
+    if (!shouldTryNextModel) {
       break;
     }
   }

@@ -547,6 +547,7 @@ test("tools/call extract_document_from_image short-circuits on Cloudflare 4006 q
     assert.equal(workersAiCalls, 1, "Should short-circuit immediately on Cloudflare 4006 quota error");
     assert.ok(capturedGeminiUrl.includes("/models/gemini-3.8-flash:generateContent"));
     assert.equal(capturedGeminiHeaders["x-goog-api-key"], "AIza-test-secret-key");
+    assert.equal(capturedGeminiBody.generationConfig.thinkingConfig.thinkingLevel, "minimal");
     assert.equal(capturedGeminiBody.contents[0].parts[1].inlineData.mimeType, "image/png");
 
     const doc = body.result.structuredContent;
