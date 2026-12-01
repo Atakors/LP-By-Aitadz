@@ -545,14 +545,13 @@ test("tools/call extract_document_from_image short-circuits on Cloudflare 4006 q
     const body = await res.json();
     assert.equal(body.result.isError, false);
     assert.equal(workersAiCalls, 1, "Should short-circuit immediately on Cloudflare 4006 quota error");
-    assert.ok(capturedGeminiUrl.includes("/models/gemini-2.5-flash:generateContent"));
+    assert.ok(capturedGeminiUrl.includes("/models/gemini-3.8-flash:generateContent"));
     assert.equal(capturedGeminiHeaders["x-goog-api-key"], "AIza-test-secret-key");
-    assert.equal(capturedGeminiBody.generationConfig.thinkingConfig.thinkingBudget, 0);
     assert.equal(capturedGeminiBody.contents[0].parts[1].inlineData.mimeType, "image/png");
 
     const doc = body.result.structuredContent;
     assert.equal(doc._source, "gemini_api");
-    assert.equal(doc._model, "gemini-2.5-flash");
+    assert.equal(doc._model, "gemini-3.8-flash");
     assert.equal(doc.title, "My Illustrated School Worksheet");
     assert.equal(doc.illustration_count, 1);
 
@@ -568,7 +567,16 @@ test("tools/call extract_document_from_image short-circuits on Cloudflare 4006 q
       }
       return new Response(
         JSON.stringify({
-          candidates: [{ content: { parts: [{ text: "# Free Tier Worksheet\n\n1. Tick the box." }] } }],
+          candidates: [
+            {
+              content: {
+                parts: [
+                  { text: "internal reasoning...", thought: true },
+                  { text: "# Free Tier Worksheet\n\n1. Tick the box." },
+                ],
+              },
+            },
+          ],
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
@@ -589,10 +597,11 @@ test("tools/call extract_document_from_image short-circuits on Cloudflare 4006 q
       { ...mockEnv, GEMINI_API_KEY: "AQ.Ab8RN6-test-aistudio-key" }
     );
     assert.equal(resAq.status, 200);
-    assert.ok(calledGeminiUrls[0].includes("generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"));
-    assert.ok(calledGeminiUrls[1].includes("generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent"));
+    assert.ok(calledGeminiUrls[0].includes("generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"));
+    assert.ok(calledGeminiUrls[1].includes("generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent"));
     const bodyAq = await resAq.json();
     assert.equal(bodyAq.result.structuredContent._source, "gemini_api");
+    assert.equal(bodyAq.result.structuredContent._model, "gemini-3.5-flash");
     assert.equal(bodyAq.result.structuredContent.title, "Free Tier Worksheet");
   } finally {
     globalThis.fetch = originalFetch;

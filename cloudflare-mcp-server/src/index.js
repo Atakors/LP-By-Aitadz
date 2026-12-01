@@ -17,7 +17,8 @@
 const PROTOCOL_VERSION = "2024-11-05";
 const DEFAULT_WORKERS_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const FALLBACK_VISION_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct";
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+const GEMINI_FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"];
 const OBJECTIVE_PREFIX = "By the end of the session, learners will be able to";
 
 const LEVEL_GUIDELINES = {
@@ -827,10 +828,11 @@ async function callGeminiApi({
   imageDataUri = "",
   jsonMode = false,
   temperature = 0.2,
-  maxOutputTokens = 4096,
+  maxOutputTokens = 8192,
 }) {
   const trimmedKey = String(apiKey || "").trim();
-  const modelsToTry = model === DEFAULT_GEMINI_MODEL ? [model, "gemini-2.5-flash-lite"] : [model];
+  const modelsToTry =
+    model === DEFAULT_GEMINI_MODEL ? GEMINI_FALLBACK_MODELS : [model, ...GEMINI_FALLBACK_MODELS];
 
   const parts = [];
   if (userText) {
@@ -852,7 +854,6 @@ async function callGeminiApi({
   const generationConfig = {
     temperature,
     maxOutputTokens,
-    thinkingConfig: { thinkingBudget: 0 },
   };
   if (jsonMode) {
     generationConfig.responseMimeType = "application/json";
@@ -883,13 +884,14 @@ async function callGeminiApi({
       const data = await resp.json();
       const respParts = data?.candidates?.[0]?.content?.parts;
       if (!Array.isArray(respParts)) {
-        return "";
+        return { text: "", model: candidateModel };
       }
-      return respParts
-        .filter((p) => typeof p?.text === "string")
+      const text = respParts
+        .filter((p) => typeof p?.text === "string" && !p.thought)
         .map((p) => p.text)
         .join("")
         .trim();
+      return { text, model: candidateModel };
     }
     let cleanErr = "";
     try {
@@ -904,8 +906,8 @@ async function callGeminiApi({
       cleanErr = "";
     }
     endpointErrors.push(`${candidateModel} HTTP ${resp.status}: ${cleanErr}`);
-    // Only try backup model on quota/rate-limit (429) or model-not-found (404)
-    if (resp.status !== 429 && resp.status !== 404) {
+    // Only try backup model on quota/rate-limit (429), model-not-found (404), or server error (5xx)
+    if (resp.status !== 429 && resp.status !== 404 && resp.status < 500) {
       break;
     }
   }
@@ -998,20 +1000,21 @@ async function runLessonGeneration(args, env = {}) {
       const geminiModel = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
       activeModel = geminiModel;
       try {
-        const geminiText = await callGeminiApi({
+        const { text: geminiText, model: usedModel } = await callGeminiApi({
           apiKey: env.GEMINI_API_KEY,
           model: geminiModel,
           systemPrompt: sysPrompt,
           userText: userPrompt,
           jsonMode: true,
           temperature: 0.3,
-          maxOutputTokens: 4096,
+          maxOutputTokens: 8192,
         });
+        activeModel = usedModel || geminiModel;
         if (extractJsonObject(geminiText)) {
           rawModelOutput = geminiText;
           sourceTag = "gemini_api";
         } else {
-          errors.unshift(`${geminiModel}: unparseable(${geminiText.slice(0, 140)})`);
+          errors.unshift(`${activeModel}: unparseable(${geminiText.slice(0, 140)})`);
         }
       } catch (err) {
         errors.unshift(`${geminiModel}: ${String(err?.message || err)}`);
@@ -1236,7 +1239,7 @@ async function runImageToDocumentExtraction(args, env = {}) {
       const geminiModel = env.GEMINI_VISION_MODEL || env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
       activeModel = geminiModel;
       try {
-        const geminiText = await callGeminiApi({
+        const { text: geminiText, model: usedModel } = await callGeminiApi({
           apiKey: env.GEMINI_API_KEY,
           model: geminiModel,
           systemPrompt: visionSystemPrompt,
@@ -1244,15 +1247,16 @@ async function runImageToDocumentExtraction(args, env = {}) {
           imageDataUri,
           jsonMode: false,
           temperature: 0.1,
-          maxOutputTokens: 4096,
+          maxOutputTokens: 8192,
         });
+        activeModel = usedModel || geminiModel;
         rawModelOutput = geminiText;
         const md = extractMarkdownText(geminiText);
         if (md && md.length >= 8) {
           extractedMd = md;
           sourceTag = "gemini_api";
         } else {
-          errors.unshift(`${geminiModel}: empty(${geminiText.slice(0, 120)})`);
+          errors.unshift(`${activeModel}: empty(${geminiText.slice(0, 120)})`);
         }
       } catch (err) {
         errors.unshift(`${geminiModel}: ${String(err?.message || err)}`);
