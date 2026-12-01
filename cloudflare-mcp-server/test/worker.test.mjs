@@ -556,13 +556,19 @@ test("tools/call extract_document_from_image short-circuits on Cloudflare 4006 q
     assert.equal(doc.title, "My Illustrated School Worksheet");
     assert.equal(doc.illustration_count, 1);
 
-    // Also verify AQ.* Vertex AI Express Mode keys route to aiplatform.googleapis.com first
-    let aqUrl = "";
+    // Also verify AQ.* Google AI Studio keys call free-tier generativelanguage.googleapis.com and fall back on 429
+    const calledGeminiUrls = [];
     globalThis.fetch = async (url) => {
-      aqUrl = String(url);
+      calledGeminiUrls.push(String(url));
+      if (calledGeminiUrls.length === 1) {
+        return new Response(
+          JSON.stringify({ error: { code: 429, message: "Resource exhausted" } }),
+          { status: 429, headers: { "Content-Type": "application/json" } }
+        );
+      }
       return new Response(
         JSON.stringify({
-          candidates: [{ content: { parts: [{ text: "# Express Worksheet\n\n1. Tick the box." }] } }],
+          candidates: [{ content: { parts: [{ text: "# Free Tier Worksheet\n\n1. Tick the box." }] } }],
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
@@ -571,7 +577,7 @@ test("tools/call extract_document_from_image short-circuits on Cloudflare 4006 q
       makeMcpRequest(
         {
           jsonrpc: "2.0",
-          id: "vision-aq-vertex-express",
+          id: "vision-aq-free-tier",
           method: "tools/call",
           params: {
             name: "extract_document_from_image",
@@ -580,13 +586,14 @@ test("tools/call extract_document_from_image short-circuits on Cloudflare 4006 q
         },
         authHeaders
       ),
-      { ...mockEnv, GEMINI_API_KEY: "AQ.Ab8RN6-test-express-key" }
+      { ...mockEnv, GEMINI_API_KEY: "AQ.Ab8RN6-test-aistudio-key" }
     );
     assert.equal(resAq.status, 200);
-    assert.ok(aqUrl.includes("aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent"));
+    assert.ok(calledGeminiUrls[0].includes("generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"));
+    assert.ok(calledGeminiUrls[1].includes("generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent"));
     const bodyAq = await resAq.json();
     assert.equal(bodyAq.result.structuredContent._source, "gemini_api");
-    assert.equal(bodyAq.result.structuredContent.title, "Express Worksheet");
+    assert.equal(bodyAq.result.structuredContent.title, "Free Tier Worksheet");
   } finally {
     globalThis.fetch = originalFetch;
   }

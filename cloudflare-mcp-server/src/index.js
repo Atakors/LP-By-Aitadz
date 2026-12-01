@@ -830,13 +830,7 @@ async function callGeminiApi({
   maxOutputTokens = 4096,
 }) {
   const trimmedKey = String(apiKey || "").trim();
-  const encodedModel = encodeURIComponent(model);
-  const devEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`;
-  const vertexExpressEndpoint = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent`;
-  // Google AI Studio AQ.* keys may target Vertex AI Express Mode or Generative Language API
-  const endpoints = trimmedKey.startsWith("AQ.")
-    ? [vertexExpressEndpoint, devEndpoint]
-    : [devEndpoint, vertexExpressEndpoint];
+  const modelsToTry = model === DEFAULT_GEMINI_MODEL ? [model, "gemini-2.5-flash-lite"] : [model];
 
   const parts = [];
   if (userText) {
@@ -873,8 +867,11 @@ async function callGeminiApi({
   }
 
   const endpointErrors = [];
-  for (const endpoint of endpoints) {
-    const resp = await fetch(endpoint, {
+  for (const candidateModel of modelsToTry) {
+    const encodedModel = encodeURIComponent(candidateModel);
+    // Always try free-tier Google AI Studio endpoint first (no billing card required)
+    const devEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`;
+    const resp = await fetch(devEndpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -894,14 +891,23 @@ async function callGeminiApi({
         .join("")
         .trim();
     }
-    let errSnippet = "";
+    let cleanErr = "";
     try {
-      errSnippet = (await resp.text()).replace(/\s+/g, " ").slice(0, 180);
+      const rawTxt = await resp.text();
+      try {
+        const parsedErr = JSON.parse(rawTxt);
+        cleanErr = String(parsedErr?.error?.message || rawTxt).replace(/\s+/g, " ").slice(0, 140);
+      } catch {
+        cleanErr = rawTxt.replace(/\s+/g, " ").slice(0, 140);
+      }
     } catch {
-      errSnippet = "";
+      cleanErr = "";
     }
-    const hostTag = endpoint.includes("aiplatform") ? "vertex_express" : "gemini_dev";
-    endpointErrors.push(`${hostTag} HTTP ${resp.status}: ${errSnippet}`);
+    endpointErrors.push(`${candidateModel} HTTP ${resp.status}: ${cleanErr}`);
+    // Only try backup model on quota/rate-limit (429) or model-not-found (404)
+    if (resp.status !== 429 && resp.status !== 404) {
+      break;
+    }
   }
 
   throw new Error(endpointErrors.join(" | "));
